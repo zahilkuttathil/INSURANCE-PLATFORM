@@ -1,47 +1,19 @@
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
-import type { PersonaKey } from '@/lib/types';
+import { Button } from '@/components/ui/Button';
+import type { Claim } from '@/lib/api/types';
 
-export interface ClaimListProps {
-  title: string;
-  personaKey: PersonaKey;
+interface ClaimListProps { title: string; claims: Claim[]; selectedId?: string; onSelect: (id: string) => void; onAdjudicate: (id: string) => void; isLoading?: boolean; }
+const statusTone = { new: 'neutral', triaged: 'info', in_review: 'info', pending_info: 'warning', approved: 'success', denied: 'danger', closed: 'neutral' } as const;
+const ROW = 86;
+export function ClaimList({ title, claims, selectedId, onSelect, onAdjudicate, isLoading }: ClaimListProps) {
+  const viewport = useRef<HTMLUListElement>(null); const [range, setRange] = useState({ start: 0, end: 30 });
+  useEffect(() => { const node = viewport.current; if (!node) return; const update = () => { const visible = Math.ceil(node.clientHeight / ROW) + 8; const start = Math.max(0, Math.floor(node.scrollTop / ROW) - 4); setRange({ start, end: Math.min(claims.length, start + visible) }); }; update(); node.addEventListener('scroll', update); window.addEventListener('resize', update); return () => { node.removeEventListener('scroll', update); window.removeEventListener('resize', update); }; }, [claims.length]);
+  const visible = useMemo(() => (claims.length >= 100 ? claims.slice(range.start, range.end) : claims), [claims, range]);
+  return <div className="flex h-full min-h-[20rem] flex-col"><div className="border-b border-slate-200 px-3 py-3 sm:px-4"><h2 className="text-sm font-semibold text-slate-900 sm:text-base">{title}</h2><p className="text-xs text-slate-500">{isLoading ? 'Loading…' : `${claims.length} items`}</p></div><ul ref={viewport} className="relative flex-1 overflow-y-auto divide-y divide-slate-100" style={claims.length >= 100 ? { height: '100%' } : undefined}>{claims.length >= 100 && <li aria-hidden style={{ height: range.start * ROW }} />}{visible.map((claim) => <ClaimRow key={claim.id} claim={claim} selected={claim.id === selectedId} onSelect={onSelect} onAdjudicate={onAdjudicate} />)}{claims.length >= 100 && <li aria-hidden style={{ height: Math.max(0, claims.length - range.end) * ROW }} />}</ul></div>;
 }
-
-const SAMPLE = [
-  { id: 'CLM-1001', name: 'Alex Johnson', status: 'In review', tone: 'info' as const },
-  { id: 'CLM-1002', name: 'Priya Patel', status: 'Pending info', tone: 'warning' as const },
-  { id: 'CLM-1003', name: 'Marco Silva', status: 'New', tone: 'neutral' as const },
-];
-
-export function ClaimList({ title }: ClaimListProps) {
-  return (
-    <div className="flex h-full flex-col">
-      <div className="border-b border-slate-200 px-3 sm:px-4 py-3">
-        <h2 className="text-sm sm:text-base font-semibold text-slate-900">{title}</h2>
-        <p className="text-xs text-slate-500">{SAMPLE.length} items</p>
-      </div>
-      <ul className="flex-1 overflow-y-auto divide-y divide-slate-100">
-        {SAMPLE.map((c) => (
-          <li key={c.id}>
-            <button
-              type="button"
-              className="
-                flex w-full items-center justify-between
-                min-h-tap px-3 sm:px-4 py-2
-                text-left hover:bg-slate-50
-                focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-500
-              "
-            >
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-slate-900 truncate">
-                  {c.name}
-                </span>
-                <span className="block text-xs text-slate-500">{c.id}</span>
-              </span>
-              <Badge tone={c.tone}>{c.status}</Badge>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+function ClaimRow({ claim, selected, onSelect, onAdjudicate }: { claim: Claim; selected: boolean; onSelect: (id: string) => void; onAdjudicate: (id: string) => void }) {
+  const [open, setOpen] = useState(false); const startX = useRef<number | null>(null);
+  return <li className="relative overflow-hidden bg-white" onPointerDown={(e) => { startX.current = e.clientX; }} onPointerUp={(e) => { if (startX.current !== null && startX.current - e.clientX > 45) setOpen(true); startX.current = null; }}><div className="absolute inset-y-0 right-0 flex items-center bg-brand-600 px-2"><Button size="sm" onClick={() => onAdjudicate(claim.id)} className="bg-brand-700">Adjudicate</Button></div><button type="button" onClick={() => onSelect(claim.id)} className={`relative flex min-h-[86px] w-full items-center justify-between gap-3 px-3 py-3 text-left transition-transform focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-500 sm:px-4 ${selected ? 'bg-brand-50' : 'bg-white hover:bg-slate-50'} ${open ? '-translate-x-32' : ''}`}><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900">{claim.claimant.name}</span><span className="block text-xs text-slate-500">{claim.claim_number} • {claim.domain.replaceAll('_', ' ')}</span><span className="block text-xs text-slate-600">${claim.amount.toLocaleString()} • {Math.round(claim.confidence * 100)}% confidence</span></span><Badge tone={statusTone[claim.status]}>{claim.status.replaceAll('_', ' ')}</Badge></button></li>;
 }

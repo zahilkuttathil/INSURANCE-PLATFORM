@@ -1,25 +1,2 @@
-import { ClaimList } from '@/components/lob/ClaimList';
-import { ClaimDetail } from '@/components/lob/ClaimDetail';
-import { ChatPanel } from '@/components/lob/ChatPanel';
-
-export default function MortgageUnderwritingPage() {
-  return (
-    <div
-      className="
-        flex flex-col
-        md:flex-row
-        h-full w-full
-      "
-    >
-      <aside className="w-full md:w-80 lg:w-96 md:border-r md:border-slate-200 md:overflow-y-auto">
-        <ClaimList title="Mortgage — Underwriting Queue" personaKey="mortgage-underwriting" />
-      </aside>
-      <main className="flex-1 min-w-0 overflow-y-auto">
-        <ClaimDetail personaKey="mortgage-underwriting" />
-      </main>
-      <aside className="hidden lg:block w-96 border-l border-slate-200 overflow-y-auto">
-        <ChatPanel personaKey="mortgage-underwriting" />
-      </aside>
-    </div>
-  );
-}
+import { LOBWorkspace } from '@/components/lob/LOBWorkspace';
+export default function MortgageUnderwritingPage() { return <LOBWorkspace title="Mortgage Underwriting" domain="mortgage_underwriting" personaKey="mortgage-underwriting" />; }

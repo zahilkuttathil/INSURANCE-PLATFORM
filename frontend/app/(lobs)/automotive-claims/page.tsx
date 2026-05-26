@@ -1,25 +1,2 @@
-import { ClaimList } from '@/components/lob/ClaimList';
-import { ClaimDetail } from '@/components/lob/ClaimDetail';
-import { ChatPanel } from '@/components/lob/ChatPanel';
-
-export default function AutomotiveClaimsPage() {
-  return (
-    <div
-      className="
-        flex flex-col
-        md:flex-row
-        h-full w-full
-      "
-    >
-      <aside className="w-full md:w-80 lg:w-96 md:border-r md:border-slate-200 md:overflow-y-auto">
-        <ClaimList title="Automotive — Claims Queue" personaKey="automotive-claims" />
-      </aside>
-      <main className="flex-1 min-w-0 overflow-y-auto">
-        <ClaimDetail personaKey="automotive-claims" />
-      </main>
-      <aside className="hidden lg:block w-96 border-l border-slate-200 overflow-y-auto">
-        <ChatPanel personaKey="automotive-claims" />
-      </aside>
-    </div>
-  );
-}
+import { LOBWorkspace } from '@/components/lob/LOBWorkspace';
+export default function AutomotiveClaimsPage() { return <LOBWorkspace title="Automotive Claims" domain="automotive" personaKey="automotive-claims" />; }

@@ -1,0 +1,1 @@
+export default function OfflinePage() { return <section className="mx-auto max-w-xl p-6 text-center"><h1 className="text-3xl font-bold text-slate-900">You are offline</h1><p className="mt-3 text-slate-600">Claims you recently opened may still be available. Reconnect to adjudicate, approve, or deny claims.</p></section>; }
