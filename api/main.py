@@ -74,11 +74,13 @@ def create_app() -> FastAPI:
     app.include_router(payments.router)
     app.include_router(reference_data.router)
 
-    # TODO(ai-squad): MCP routers will be mounted here under prefix `/mcp`.
-    # The `api/mcp/` package is owned by the AI / Agent squad — do not create
-    # files there from this squad. When ready, expect something like:
-    #     from api.mcp.routes import mcp_router
-    #     app.include_router(mcp_router, prefix="/mcp")
+    # MCP routes (owned by the AI / Agent squad — see mcp/ package).
+    try:
+        from api.mcp.router import mcp_router
+
+        app.include_router(mcp_router, prefix="/mcp")
+    except Exception as exc:  # pragma: no cover - defensive, keeps api bootable if mcp deps missing
+        logger.warning("MCP router unavailable: %s", exc)
 
     @app.get("/", tags=["meta"], summary="Service banner")
     async def _root() -> dict[str, str]:
