@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    @apply h-full bg-slate-50 text-slate-900 antialiased;
+  }
+
+  body {
+    font-family:
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+  }
+
+  /* Ensure all interactive controls satisfy the 48x48px tap target rule */
+  button,
+  [role='button'],
+  a.btn,
+  input[type='button'],
+  input[type='submit'] {
+    @apply min-h-tap min-w-tap;
+  }
+
+  /* Inputs are taller on mobile for readability + tap-friendliness */
+  input,
+  select,
+  textarea {
+    @apply min-h-tap text-base;
+  }
+}
+
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+}
