@@ -1,0 +1,21 @@
+fastapi>=0.115.0
+uvicorn>=0.30.0
+# The `standard` extra (httptools, uvloop, watchfiles) requires a C toolchain
+# on Windows ARM64 and isn't needed for tests. Production Docker image
+# (linux/amd64) can opt-in by replacing this line with `uvicorn[standard]`.
+pydantic>=2.7.0
+pydantic-settings>=2.4.0
+SQLAlchemy>=2.0.31
+# asyncpg needs a C extension. Prebuilt wheels exist for linux/macOS and
+# Windows x64 but NOT for Windows ARM64; skip on that platform and rely on the
+# SQLite driver for local dev. Production containers (Dockerfile is linux/amd64)
+# will install asyncpg normally.
+asyncpg>=0.29.0; platform_system != "Windows" or platform_machine != "ARM64"
+aiosqlite>=0.20.0
+alembic>=1.13.2
+PyJWT>=2.9.0
+# `cryptography` is only required for RS256/ES256 JWTs. HS256 (default) works
+# without it. Skip on Windows ARM64 where no prebuilt wheel ships.
+cryptography>=43.0.0; platform_system != "Windows" or platform_machine != "ARM64"
+python-multipart>=0.0.9
+structlog>=24.4.0
