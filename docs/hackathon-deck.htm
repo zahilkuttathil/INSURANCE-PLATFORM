@@ -1,0 +1,974 @@
+---
+marp: true
+theme: default
+paginate: true
+backgroundColor: #ffffff
+color: #1a1a2e
+style: |
+  @import url('https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;600;700&display=swap');
+  section {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    padding: 40px 60px;
+  }
+  section.title {
+    background: linear-gradient(135deg, #0078D4 0%, #002050 100%);
+    color: white;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  section.title h1 {
+    font-size: 2.8em;
+    font-weight: 700;
+    margin-bottom: 0.2em;
+    color: white;
+  }
+  section.title h2 {
+    font-size: 1.3em;
+    font-weight: 300;
+    color: #50E6FF;
+    margin-top: 0;
+  }
+  section.title p {
+    font-size: 0.9em;
+    color: #B4D6F5;
+    margin-top: 1em;
+  }
+  section.section-title {
+    background: linear-gradient(135deg, #0078D4 0%, #005A9E 100%);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: left;
+  }
+  section.section-title h1 {
+    font-size: 2.6em;
+    font-weight: 700;
+    color: white;
+    border-bottom: 4px solid #50E6FF;
+    padding-bottom: 0.3em;
+    display: inline-block;
+  }
+  section.section-title h2 {
+    font-size: 1.2em;
+    font-weight: 300;
+    color: #B4D6F5;
+    margin-top: 0.3em;
+  }
+  h1 {
+    color: #0078D4;
+    font-weight: 700;
+    font-size: 1.8em;
+    border-bottom: 3px solid #0078D4;
+    padding-bottom: 8px;
+  }
+  h2 {
+    color: #002050;
+    font-weight: 600;
+    font-size: 1.2em;
+  }
+  h3 {
+    color: #005A9E;
+    font-weight: 600;
+  }
+  table {
+    font-size: 0.75em;
+    width: 100%;
+  }
+  table th {
+    background: #0078D4;
+    color: white;
+    font-weight: 600;
+    padding: 8px 12px;
+  }
+  table td {
+    padding: 6px 12px;
+    border-bottom: 1px solid #E0E0E0;
+  }
+  table tr:nth-child(even) td {
+    background: #F5F9FD;
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+  }
+  .three-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+  }
+  .card {
+    background: #F5F9FD;
+    border-left: 4px solid #0078D4;
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 8px 0;
+  }
+  .card-green {
+    background: #F0FFF4;
+    border-left: 4px solid #107C10;
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 8px 0;
+  }
+  .card-orange {
+    background: #FFF8F0;
+    border-left: 4px solid #D83B01;
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 8px 0;
+  }
+  .card-purple {
+    background: #F5F0FF;
+    border-left: 4px solid #5C2D91;
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 8px 0;
+  }
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    text-align: center;
+  }
+  .stat {
+    background: linear-gradient(135deg, #0078D4, #005A9E);
+    color: white;
+    padding: 20px;
+    border-radius: 12px;
+  }
+  .stat .number {
+    font-size: 2.2em;
+    font-weight: 700;
+  }
+  .stat .label {
+    font-size: 0.7em;
+    opacity: 0.9;
+    margin-top: 4px;
+  }
+  .flow-arrow {
+    text-align: center;
+    font-size: 1.5em;
+    color: #0078D4;
+    margin: 5px 0;
+  }
+  strong {
+    color: #0078D4;
+  }
+  em {
+    color: #5C2D91;
+    font-style: normal;
+    font-weight: 600;
+  }
+  footer {
+    color: #666;
+    font-size: 0.6em;
+  }
+---
+
+<!-- _class: title -->
+
+# FSI Claims Processing Platform
+## AI-Powered End-to-End Insurance Claims Automation
+
+Microsoft FSI Hackathon 2026
+
+---
+
+# The Problem
+
+<div class="columns">
+<div>
+
+### Traditional Claims Processing
+
+<div class="card-orange">
+
+- **Manual document review** — hours per claim
+- **Siloed channels** — phone, email, web disconnected
+- **Inconsistent decisions** — subjective adjudication
+- **Slow payments** — days to weeks for settlement
+- **No audit trail** — compliance risk
+
+</div>
+
+</div>
+<div>
+
+### Our AI-Powered Solution
+
+<div class="card-green">
+
+- **AI extraction** in seconds via Content Understanding
+- **3 unified channels** — Web, Voice, Email → one pipeline
+- **253 deterministic rules** — consistent, explainable
+- **Auto-payment** — approved claims paid instantly
+- **Full audit trail** — every step in Cosmos DB
+
+</div>
+
+</div>
+</div>
+
+---
+
+# Platform at a Glance
+
+<div class="stat-row">
+<div class="stat">
+  <div class="number">3</div>
+  <div class="label">Input Channels<br/>Web · Voice · Email</div>
+</div>
+<div class="stat">
+  <div class="number">13</div>
+  <div class="label">Claim Domains<br/>L&H · Property · Auto</div>
+</div>
+<div class="stat">
+  <div class="number">253</div>
+  <div class="label">Business Rules<br/>Deterministic Engine</div>
+</div>
+<div class="stat">
+  <div class="number">16</div>
+  <div class="label">Azure Services<br/>Zero-Secret Auth</div>
+</div>
+</div>
+
+<br/>
+
+<div class="stat-row">
+<div class="stat" style="background: linear-gradient(135deg, #5C2D91, #3B1660);">
+  <div class="number">6</div>
+  <div class="label">AI Model Deployments<br/>GPT-4.1 · GPT-5-mini</div>
+</div>
+<div class="stat" style="background: linear-gradient(135deg, #5C2D91, #3B1660);">
+  <div class="number">8</div>
+  <div class="label">CU Analyzers<br/>PDF · Image · Video</div>
+</div>
+<div class="stat" style="background: linear-gradient(135deg, #107C10, #0B5A0B);">
+  <div class="number">4</div>
+  <div class="label">Container Apps<br/>API · Frontend · Func · Voice</div>
+</div>
+<div class="stat" style="background: linear-gradient(135deg, #107C10, #0B5A0B);">
+  <div class="number">39+</div>
+  <div class="label">PostgreSQL Tables<br/>+ pgvector RAG</div>
+</div>
+</div>
+
+---
+
+<!-- _class: section-title -->
+
+# Architecture
+## High-Level → Drill-Down
+
+---
+
+# High-Level Architecture
+
+<div class="three-columns">
+<div>
+
+### 📥 3 Input Channels
+
+<div class="card">
+
+**📄 Web Upload**
+Claims adjuster uploads PDF via Next.js frontend
+
+</div>
+<div class="card-green">
+
+**🎙️ Voice Agent**
+Caller speaks claim details; transcript → PDF automatically
+
+</div>
+<div class="card-orange">
+
+**📧 Email Inbox**
+Logic App monitors mailbox, extracts attachments
+
+</div>
+
+</div>
+<div>
+
+### ⚙️ Unified Pipeline
+
+<div class="card-purple">
+
+All 3 channels converge to:
+
+**Azure Blob Storage**
+↓
+**Event Grid** (BlobCreated)
+↓
+**Logic App** (route by prefix)
+↓
+**Claims Function**
+↓
+**8-Step Orchestrator**
+
+</div>
+
+</div>
+<div>
+
+### ✅ Decision & Output
+
+<div class="card-green">
+
+**Auto-Approved**
+→ Payment Agent exports JSON + TXT
+→ External payment system
+
+</div>
+<div class="card-orange">
+
+**Auto-Rejected**
+→ Moved to rejected/ folder
+→ Audit trail logged
+
+</div>
+<div class="card">
+
+**Review Needed**
+→ Human review queue in UI
+→ Adjuster resolves
+
+</div>
+
+</div>
+</div>
+
+---
+
+# Architecture — Drill-Down
+
+<div class="columns">
+<div>
+
+### Compute Layer (Container Apps)
+
+| Service | Role | Resources |
+|---------|------|-----------|
+| **API** | FastAPI, 60+ endpoints | 0.5 CPU / 1 Gi |
+| **Frontend** | Next.js 14, 30+ components | 0.5 CPU / 1 Gi |
+| **Claims Function** | Process claim triggers | 1.0 CPU / 2 Gi |
+| **Voice Agent** | Realtime audio WebSocket | 0.5 CPU / 1 Gi |
+
+### Event-Driven Routing
+
+| Component | Purpose |
+|-----------|---------|
+| **Event Grid** | BlobCreated system topic |
+| **Logic App (L&H)** | Filter `incomingclaims/` |
+| **Logic App (Property)** | Filter `incomingpropertyclaims/` |
+| **Logic App (Email)** | Outlook trigger → blob |
+
+</div>
+<div>
+
+### AI Services
+
+| Model | Capacity | Use |
+|-------|----------|-----|
+| **GPT-4.1** | 425K TPM | Extraction, Foundry agents |
+| **GPT-5-mini** | 500K TPM | Analysis, chat |
+| **Embeddings** | 500K TPM | RAG (1536 dims) |
+| **gpt-4o-realtime** | 1 conn | Voice agent |
+
+### Data Layer
+
+| Store | Purpose |
+|-------|---------|
+| **Cosmos DB** (NoSQL) | Canonical claim documents |
+| **PostgreSQL 16** | 39+ tables, pgvector |
+| **Blob Storage** | Claims, payments, processed |
+| **Key Vault** | 4 secrets (zero-secret RBAC) |
+
+</div>
+</div>
+
+---
+
+<!-- _class: section-title -->
+
+# Claims Processing Pipeline
+## The 8-Step Orchestration Flow
+
+---
+
+# Channel 1: PDF Upload (Web UI)
+
+<div class="columns">
+<div>
+
+### Flow
+
+<div class="card">
+
+**1.** Claims adjuster opens **Next.js frontend**
+
+</div>
+<div class="card">
+
+**2.** Selects persona workbench (L&H, Property, Auto)
+
+</div>
+<div class="card">
+
+**3.** Uploads claim PDF document
+
+</div>
+<div class="card">
+
+**4.** Frontend → FastAPI `POST /upload`
+
+</div>
+<div class="card">
+
+**5.** API stores blob in `incomingclaims/` or `incomingpropertyclaims/`
+
+</div>
+<div class="card-green">
+
+**6.** BlobCreated event fires → pipeline begins automatically
+
+</div>
+
+</div>
+<div>
+
+### What Happens Next
+
+The uploaded file triggers the **event-driven pipeline**:
+
+```
+Blob Storage
+  → Event Grid (BlobCreated)
+    → Logic App (route by prefix)
+      → Claims Function
+        → 8-Step Orchestrator
+```
+
+**No manual intervention needed** — the claim is processed end-to-end automatically.
+
+### Supported File Types
+- 📄 **PDF** — claim forms, medical records
+- 🖼️ **Images** — damage photos (auto claims)
+- 🎬 **Video** — damage assessment footage
+- 📊 **Spreadsheets** — itemized bills
+
+</div>
+</div>
+
+---
+
+# Channel 2: Voice Agent
+
+<div class="columns">
+<div>
+
+### Real-Time Voice Conversation
+
+<div class="card-green">
+
+**Azure OpenAI Realtime API**
+- Model: `gpt-4o-realtime-preview`
+- Audio: PCM16, 24kHz, mono
+- Voice: Alloy
+- Transcription: Whisper
+- VAD: Server-side (threshold 0.5)
+
+</div>
+
+### Conversation Flow
+1. **Greeting** — multilingual welcome
+2. **Caller Verification** — policy #, name, SSN-4, address
+3. **Claim Details** — guided collection via AI
+4. **Document Upload** — SMS link (ACS) for photos
+5. **Confirmation** — summary + claim number
+
+</div>
+<div>
+
+### Voice → Same Pipeline as PDF
+
+<div class="card-purple">
+
+The transcript is **converted to a structured document** and saved as a **VOICE-prefixed PDF** in the same `incomingclaims/` blob container.
+
+</div>
+
+```
+Caller speaks claim details
+  → Whisper transcribes
+    → Voice Agent collects & verifies
+      → Transcript → PDF
+        → Blob: incomingclaims/VOICE-*.pdf
+          → Event Grid → Logic App
+            → Same 8-step pipeline
+```
+
+### Tool Calls Available
+| Tool | Purpose |
+|------|---------|
+| `verify_caller` | Policy lookup (fuzzy match) |
+| `check_claim_status` | Query all 13 domain tables |
+| `submit_voice_claim` | INSERT with VOICE- prefix |
+| `send_document_upload_link` | ACS SMS + secure token |
+
+</div>
+</div>
+
+---
+
+# Channel 3: Email Inbox (Logic App)
+
+<div class="columns">
+<div>
+
+### How It Works
+
+<div class="card-orange">
+
+A **Logic App** monitors a shared **Outlook / M365 mailbox** for incoming claim emails.
+
+</div>
+
+### Flow
+
+1. **Claimant / Provider** sends email with claim attachment to shared mailbox
+
+2. **Logic App (Email Trigger)** fires on new email arrival
+
+3. **Parse email** — extract PDF attachment + sender metadata (name, email, subject line)
+
+4. **Save attachment** as `EMAIL-*.pdf` into `incomingclaims/` blob container
+
+5. **BlobCreated** event fires → same pipeline as PDF upload and voice transcript
+
+</div>
+<div>
+
+### Same Pipeline, No Code Changes
+
+<div class="card-green">
+
+The email attachment lands in the **exact same blob container** as web uploads and voice transcripts. The downstream pipeline is completely **channel-agnostic**.
+
+</div>
+
+```
+Claimant sends email
+  → Outlook Shared Mailbox
+    → Logic App (email trigger)
+      → Extract attachment
+        → Blob: incomingclaims/EMAIL-*.pdf
+          → Event Grid → Logic App
+            → Same 8-step pipeline
+```
+
+### Why This Matters
+- **Zero new code** — reuses existing pipeline
+- **Any email client** — Outlook, Gmail, mobile
+- **Metadata preserved** — sender info for audit
+- **Attachment types** — PDF, images, documents
+
+</div>
+</div>
+
+---
+
+# The 8-Step Processing Pipeline
+
+<div class="columns">
+<div>
+
+### Steps 1–4: Ingest & Classify
+
+<div class="card">
+
+**Step 1 — Detect Submission Type**
+PDF, image, video, or spreadsheet
+
+</div>
+<div class="card">
+
+**Step 2 — Download Blob**
+Retrieve file from Azure Blob Storage
+
+</div>
+<div class="card-purple">
+
+**Step 3 — AI Extraction**
+Azure Content Understanding with 8 specialized analyzers extracts structured fields
+
+</div>
+<div class="card">
+
+**Step 4 — Domain Classification**
+Deterministic classifier routes to 1 of 13 domains
+
+</div>
+
+</div>
+<div>
+
+### Steps 5–8: Process & Decide
+
+<div class="card">
+
+**Step 5 — Create Claim Document**
+Canonical record in Cosmos DB (source of truth)
+
+</div>
+<div class="card">
+
+**Step 6 — Confidence Check**
+AI confidence score ≥ 0.50 → specialty agent
+Confidence < 0.50 → human review
+
+</div>
+<div class="card-green">
+
+**Step 7a — Specialty Agent** (if confident)
+Policy lookup → code validation (ICD-10, CPT, NDC) → 253 rules engine → decision
+
+</div>
+<div class="card-orange">
+
+**Step 7b — Human Review** (if low confidence)
+Escalate to adjuster queue with full context
+
+</div>
+
+</div>
+</div>
+
+---
+
+# 13 Claim Domains & Rules Engine
+
+| # | Domain | Table | Agent | Rules |
+|---|--------|-------|-------|-------|
+| 1 | Medical Professional | `claims_medical_professional` | MedicalProfessionalAgent | 24 |
+| 2 | Medical Institutional | `claims_medical_institutional` | MedicalInstitutionalAgent | 21 |
+| 3 | Dental | `claims_dental` | DentalAgent | 21 |
+| 4 | Pharmacy | `claims_pharmacy` | PharmacyAgent | 21 |
+| 5 | Vision Medical | `claims_vision_medical` | VisionMedicalAgent | 17 |
+| 6 | Vision Benefit | `claims_vision_benefit` | VisionBenefitAgent | 16 |
+| 7 | Reimbursement | `claims_reimbursement` | ReimbursementAgent | 17 |
+| 8 | Life | `claims_life` | LifeClaimAgent | 20 |
+| 9 | Property | `claims_property` | PropertyClaimAgent | 20 |
+| 10 | Auto (multimodal) | `claims_auto` | AutoClaimAgent | 20+ |
+| 11–13 | FSA · Int'l Health · Mortgage | domain-specific | specialized | varies |
+
+**Total: 253 deterministic rules** — auditable, explainable, no black-box decisions
+
+---
+
+# 3 Agent Backend Modes
+
+<div class="three-columns">
+<div>
+
+### 🔧 Function Mode
+*Local Orchestrator*
+
+<div class="card">
+
+- Hosted Python orchestrator
+- Direct agent calls
+- Full control over pipeline
+- **Best for**: Development, debugging
+
+</div>
+
+</div>
+<div>
+
+### 🤖 Foundry Mode
+*AI Foundry Prompt Agent*
+
+<div class="card-purple">
+
+- Azure AI Foundry hosted agent
+- Single prompt agent
+- Managed infrastructure
+- **Best for**: Simple claims
+
+</div>
+
+</div>
+<div>
+
+### 🔄 Foundry Workflow Mode
+*Declarative Multi-Agent*
+
+<div class="card-green">
+
+- Foundry Workflow Agent
+- Multi-agent orchestration
+- Declarative YAML pipeline
+- **Best for**: Complex claims
+
+</div>
+
+</div>
+</div>
+
+<br/>
+
+> **Hot-switchable at runtime** — admin can change backend mode per domain via the UI without redeployment. The setting is stored in PostgreSQL `app_runtime_settings` and read by all container apps.
+
+---
+
+<!-- _class: section-title -->
+
+# End-to-End Data Flow
+## Swimlane View
+
+---
+
+# Swimlane: Claim Lifecycle (All 3 Channels)
+
+| Phase | Web Upload | Voice Call | Email Inbox |
+|-------|-----------|------------|-------------|
+| **1. Input** | Adjuster uploads PDF | Caller speaks to AI agent | Claimant sends email |
+| **2. Capture** | Frontend → API → Blob | Whisper transcribes → PDF | Logic App parses attachment |
+| **3. Store** | `incomingclaims/*.pdf` | `incomingclaims/VOICE-*.pdf` | `incomingclaims/EMAIL-*.pdf` |
+| **4. Trigger** | Event Grid → Logic App | Event Grid → Logic App | Event Grid → Logic App |
+| **5. Extract** | Content Understanding (8 analyzers) | Content Understanding (same) | Content Understanding (same) |
+| **6. Classify** | Domain Classifier → 1 of 13 | Domain Classifier → 1 of 13 | Domain Classifier → 1 of 13 |
+| **7. Process** | Specialty Agent + Rules | Specialty Agent + Rules | Specialty Agent + Rules |
+| **8. Decide** | Approve / Reject / Review | Approve / Reject / Review | Approve / Reject / Review |
+| **9. Pay** | Payment Agent → JSON + TXT | Payment Agent → JSON + TXT | Payment Agent → JSON + TXT |
+
+**Key insight**: After step 3, all three channels follow the **identical pipeline**. The system is completely **channel-agnostic**.
+
+---
+
+# Payment Pipeline Detail
+
+<div class="columns">
+<div>
+
+### Flow
+
+<div class="card-green">
+
+**Trigger**: Claim reaches Approved status
+
+</div>
+
+**Auto-Pay path** (if `AUTO_SUBMIT=true`):
+System submits immediately after approval
+
+**Manual path**:
+Adjuster multi-selects claims in UI → "Submit to Payment"
+
+### Steps
+
+1. Build `PaymentSummary` from Cosmos doc + PG row
+2. INSERT into `payments` table (idempotent)
+3. Export **JSON** to `payments/` blob prefix
+4. Export **TXT** to `payments/` blob prefix
+5. Call external Payments Target System (MI auth)
+6. Update Cosmos: claim status → **Paid**
+7. Append audit trail entries
+
+</div>
+<div>
+
+### Payment File Output
+
+**JSON file** — structured payment data:
+```json
+{
+  "claimNumber": "CLM-2026-001",
+  "policyNumber": "POL-100234",
+  "payee": "Dr. Smith Medical Group",
+  "amount": 2450.00,
+  "serviceLines": [...],
+  "approvedDate": "2026-02-24T..."
+}
+```
+
+**TXT file** — human-readable summary for downstream systems
+
+### File Naming Convention
+```
+payments/
+  143024022026-claim-CLM2026001.json
+  143024022026-claim-CLM2026001.txt
+```
+
+*Format: `{SSmmHHddMMyyyy}-claim-{number}`*
+
+</div>
+</div>
+
+---
+
+# Security & Observability
+
+<div class="columns">
+<div>
+
+### 🔐 Zero-Secret Architecture
+
+<div class="card">
+
+**5 User-Assigned Managed Identities**
+- `id-api` — API server
+- `id-frontend` — Next.js app
+- `id-func` — Claims function
+- `id-voice` — Voice agent
+- `id-deploy-script` — Post-deploy automation
+
+</div>
+
+**25+ RBAC role assignments** — no keys, no secrets in code
+
+**Key Vault** stores only 4 secrets:
+PostgreSQL password, AppInsights connection string, AI key, Storage key
+
+All inter-service auth uses **Managed Identity + RBAC**.
+
+</div>
+<div>
+
+### 📊 Observability Stack
+
+| Layer | Technology |
+|-------|-----------|
+| **APM** | Application Insights |
+| **Logs** | Log Analytics (30-day) |
+| **Frontend** | Browser-side telemetry |
+| **Agent Tracing** | Foundry RunHook/ToolHook |
+| **Audit Trail** | Cosmos DB `auditTrail[]` |
+| **Structured Logs** | Python logging + txn IDs |
+
+### Every Claim Is Traceable
+
+Every state change — from upload to payment — is recorded with:
+- Timestamp
+- Actor (system / user / agent)
+- Previous & new status
+- Processing duration
+
+</div>
+</div>
+
+---
+
+# Azure Infrastructure Summary
+
+<div class="columns">
+<div>
+
+| Azure Service | Purpose |
+|--------------|---------|
+| **Container Apps (4)** | API, Frontend, Claims Func, Voice |
+| **Container Registry** | Image hosting (Basic SKU) |
+| **Container Apps Environment** | Consumption tier |
+| **Azure OpenAI (6 models)** | GPT-4.1, GPT-5-mini, Embeddings, Realtime |
+| **AI Content Understanding** | 8 document/image/video analyzers |
+| **AI Foundry Project** | Agent hosting (3 backends) |
+| **Cosmos DB** | NoSQL, serverless |
+| **PostgreSQL 16** | B1ms, pgvector + pgcrypto |
+
+</div>
+<div>
+
+| Azure Service | Purpose |
+|--------------|---------|
+| **Blob Storage** | Claims, payments, processed |
+| **Event Grid** | BlobCreated system topic |
+| **Logic Apps (3)** | L&H router, Property router, Email |
+| **Key Vault** | 4 secrets |
+| **Managed Identities (5)** | Zero-secret auth |
+| **Log Analytics** | Centralized logging |
+| **Application Insights** | APM + distributed tracing |
+| **Communication Services** | SMS for voice doc upload |
+
+</div>
+</div>
+
+> **Total: 16 Azure service types** deployed via `azd up` with Bicep IaC — fully reproducible in any subscription.
+
+---
+
+<!-- _class: section-title -->
+
+# Demo & Key Takeaways
+
+---
+
+# Key Takeaways
+
+<div class="three-columns">
+<div>
+
+### 🏗️ Architecture
+
+<div class="card">
+
+- **Event-driven** — fully decoupled
+- **Channel-agnostic** — 3 inputs, 1 pipeline
+- **Hot-switchable** — 3 agent backends
+- **Zero-secret** — Managed Identity everywhere
+
+</div>
+
+</div>
+<div>
+
+### 🤖 AI Innovation
+
+<div class="card-purple">
+
+- **Content Understanding** — 8 specialized analyzers
+- **GPT-4.1 + GPT-5-mini** — latest models
+- **Real-time Voice** — conversational claims
+- **RAG** — policy-aware decisions (pgvector)
+
+</div>
+
+</div>
+<div>
+
+### 📋 Business Value
+
+<div class="card-green">
+
+- **Seconds** not hours per claim
+- **253 auditable rules** — compliance-ready
+- **13 domains** — comprehensive coverage
+- **Auto-payment** — instant settlement
+
+</div>
+
+</div>
+</div>
+
+<br/>
+
+<div style="text-align: center; font-size: 1.3em; color: #0078D4; font-weight: 600;">
+
+Built entirely with Azure AI + Azure Container Apps + Azure Data Services
+
+</div>
+
+---
+
+<!-- _class: title -->
+
+# Thank You
+## Questions?
+
+FSI Claims Processing Platform — Microsoft FSI Hackathon 2026
