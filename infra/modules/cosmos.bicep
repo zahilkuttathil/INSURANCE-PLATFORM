@@ -1,16 +1,7 @@
 // =============================================================================
 // cosmos.bicep
-// Provisions an Azure Cosmos DB (NoSQL) account with a database and containers.
-//
-// Inputs:
-//   prefix, env, location, tags
-//   databaseName     - SQL database name
-//   containers       - array of { name, partitionKey } objects
-//   enableFreeTier   - bool (only one per subscription)
-// Outputs:
-//   cosmosAccountId
-//   cosmosAccountName
-//   cosmosEndpoint
+// Provisions an Azure Cosmos DB (NoSQL) account with database, containers,
+// data-plane RBAC, diagnostics, and optional continuous backup.
 // =============================================================================
 
 @description('Resource name prefix.')
@@ -39,6 +30,15 @@ param containers array = [
 @description('Enable Cosmos free tier (one per subscription).')
 param enableFreeTier bool = false
 
+@description('Principal IDs granted Cosmos DB Built-in Data Contributor.')
+param dataContributorPrincipalIds array = []
+
+@description('Log Analytics workspace id for diagnostic settings. Empty disables diagnostics.')
+param logAnalyticsWorkspaceId string = ''
+
+@description('Enable continuous backup for production-grade point-in-time restore.')
+param enableContinuousBackup bool = false
+
 var cosmosAccountName = toLower('${prefix}-${env}-cosmos-${uniqueString(resourceGroup().id)}')
 
 resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
@@ -59,7 +59,7 @@ resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
       {
         locationName: location
         failoverPriority: 0
-        isZoneRedundant: false
+        isZoneRedundant: env == 'prod'
       }
     ]
     capabilities: [
@@ -67,6 +67,18 @@ resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
         name: 'EnableServerless'
       }
     ]
+    backupPolicy: enableContinuousBackup ? {
+      type: 'Continuous'
+      continuousModeProperties: {
+        tier: 'Continuous7Days'
+      }
+    } : {
+      type: 'Periodic'
+      periodicModeProperties: {
+        backupIntervalInMinutes: 240
+        backupRetentionIntervalInHours: 8
+      }
+    }
     publicNetworkAccess: 'Enabled'
     disableLocalAuth: false
     minimalTlsVersion: 'Tls12'
@@ -102,6 +114,34 @@ resource cosmosContainers 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/co
     }
   }
 }]
+
+var cosmosDataContributorRoleDefinitionId = '${cosmosAccount.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002'
+resource sqlRoleAssignments 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments@2024-05-15' = [for principalId in dataContributorPrincipalIds: {
+  parent: cosmosAccount
+  name: guid(cosmosAccount.id, principalId, 'cosmos-data-contributor')
+  properties: {
+    roleDefinitionId: cosmosDataContributorRoleDefinitionId
+    principalId: principalId
+    scope: cosmosAccount.id
+  }
+}]
+
+resource diagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!empty(logAnalyticsWorkspaceId)) {
+  name: 'send-to-log-analytics'
+  scope: cosmosAccount
+  properties: {
+    workspaceId: logAnalyticsWorkspaceId
+    logs: [
+      { category: 'DataPlaneRequests', enabled: true }
+      { category: 'QueryRuntimeStatistics', enabled: true }
+      { category: 'PartitionKeyStatistics', enabled: true }
+      { category: 'ControlPlaneRequests', enabled: true }
+    ]
+    metrics: [
+      { category: 'Requests', enabled: true }
+    ]
+  }
+}
 
 output cosmosAccountId string = cosmosAccount.id
 output cosmosAccountName string = cosmosAccount.name

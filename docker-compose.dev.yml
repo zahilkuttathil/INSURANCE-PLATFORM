@@ -1,0 +1,64 @@
+name: insurance-fsi-dev
+
+services:
+  api:
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      PYTHONUNBUFFERED: '1'
+      DEBUG: 'true'
+      LOG_LEVEL: debug
+    volumes:
+      - ./api:/app
+    ports:
+      - "8000:8000"
+      - "5678:5678"
+
+  frontend:
+    command: npm run dev -- --hostname 0.0.0.0 --port 3000
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+      - frontend-next-cache:/app/.next
+    ports:
+      - "3000:3000"
+      - "9229:9229"
+
+  voice-agent:
+    command: uvicorn main:app --host 0.0.0.0 --port 8001 --reload
+    environment:
+      PYTHONUNBUFFERED: '1'
+      DEBUG: 'true'
+      LOG_LEVEL: debug
+      API_URL: http://api:8000
+    volumes:
+      - ./voice-agent:/app
+    ports:
+      - "8001:8001"
+      - "5680:5678"
+
+  mcp-server:
+    image: python:3.11-slim
+    profiles: [mcp]
+    working_dir: /workspace/mcp
+    command: sh -c "pip install --no-cache-dir -r requirements.txt && python -m mcp"
+    env_file:
+      - .env
+    environment:
+      ENVIRONMENT: local
+      API_URL: http://api:8000
+    volumes:
+      - ./mcp:/workspace/mcp
+    ports:
+      - "8002:8002"
+    depends_on:
+      api:
+        condition: service_started
+    networks: [fsi-net]
+
+volumes:
+  frontend-node-modules:
+  frontend-next-cache:

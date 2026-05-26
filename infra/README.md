@@ -1,141 +1,86 @@
 # Infrastructure (Bicep) — Insurance Domain FSI Platform v2.0
 
-This folder contains the Azure infrastructure-as-code (Bicep) for the platform.
-It is owned by the **Cloud Architecture & Platform Squad** and deploys Phase 1
-foundation resources: Log Analytics + App Insights, Key Vault, ACR, Cosmos DB,
-PostgreSQL Flexible Server, Storage (blob + queue), a Container Apps Environment,
-and one Container App per service (`api`, `frontend`, `claims-function`, `voice-agent`).
+This folder contains the Azure infrastructure-as-code for the platform. Phase 2 hardens the Phase 1 foundation with per-service managed identities, production private networking, Front Door/WAF, native backups, diagnostics, and alerting.
 
 ## Layout
 
-```
+```text
 infra/
-├── main.bicep                  # Subscription-scoped entrypoint (creates RG + all modules)
+├── main.bicep
+├── dashboards/main_dashboard.json
 ├── modules/
-│   ├── identity.bicep          # User-assigned managed identity
-│   ├── monitoring.bicep        # Log Analytics + App Insights
-│   ├── keyvault.bicep          # Key Vault (RBAC) + Secrets User role assignments
-│   ├── secrets.bicep           # Seeds platform secrets into Key Vault
-│   ├── acr.bicep               # Azure Container Registry + AcrPull assignments
-│   ├── cosmos.bicep            # Cosmos DB SQL account, database, containers
-│   ├── postgres.bicep          # PostgreSQL Flexible Server + database
-│   ├── storage.bicep           # Storage account, blob containers, queues
-│   └── containerapps.bicep     # Container Apps Environment + a single Container App
-└── parameters/
-    ├── dev.bicepparam
-    ├── staging.bicepparam
-    └── prod.bicepparam
+│   ├── identity.bicep              # per-service UAMIs
+│   ├── network.bicep               # VNet + cae/pe/pg subnets
+│   ├── private_endpoints.bicep     # Postgres, Cosmos, Storage PEs + DNS
+│   ├── frontdoor.bicep             # Azure Front Door Standard + WAF
+│   ├── backup.bicep                # central backup policy outputs
+│   ├── monitoring.bicep            # LA/App Insights, web tests, alerts
+│   └── ... data and app modules
+└── parameters/{dev,staging,prod}.bicepparam
 ```
 
-## Design decisions
+## Managed identities
 
-- **Compute: Azure Container Apps** (not AKS). Phase 1 services are stateless and
-  HTTP/event-driven; Container Apps gives us Dapr-ready scaling, scale-to-zero for
-  the function worker, and zero Kubernetes operational overhead. We can later
-  promote to AKS by reusing the same images and Key Vault references.
-- **One User-Assigned Managed Identity (UAMI)** is shared by all four apps for
-  ACR pull, Key Vault Secrets User, Storage Blob/Queue Data Contributor, etc.
-  This keeps role assignments tractable for Phase 1; production hardening will
-  split per-service identities.
-- **All secrets live in Key Vault**, surfaced into Container Apps via Key Vault
-  references (`keyVaultUrl` + managed identity). No connection strings or
-  passwords appear in template outputs or container env vars.
-- **Cosmos uses serverless capacity** to minimize idle dev cost.
-- **PostgreSQL** is Flexible Server with AAD auth enabled; the local password is
-  stored in Key Vault for development convenience.
-- **Naming** follows `{prefix}-{env}-{resourceType}` where the resource type
-  permits hyphens. Globally-unique names (ACR, Storage, Cosmos, Postgres)
-  append `uniqueString(resourceGroup().id)`.
+Each Container App has its own UAMI:
 
-## Prerequisites
+| Service | Identity | Data-plane access |
+|---|---|---|
+| API | `*-api-uami` | Key Vault Secrets User, Storage Blob Data Contributor, Cosmos DB Data Contributor |
+| Frontend | `*-frontend-uami` | ACR pull only |
+| Claims function | `*-claims-function-uami` | Key Vault Secrets User, Storage Blob/Queue Data Contributor, Cosmos DB Data Contributor |
+| Voice agent | `*-voice-agent-uami` | Key Vault Secrets User |
 
-- Azure CLI ≥ 2.61 (`az`) with the Bicep extension (`az bicep install`)
-- Owner or Contributor + User Access Administrator on the target subscription
-  (needed for `Microsoft.Authorization/roleAssignments`)
-- A PostgreSQL admin password (12+ chars, mixed case + digits + symbols)
+All identities receive AcrPull on ACR. Frontend intentionally receives no Key Vault or data-service roles.
 
-## Deploy
+## Private endpoints and networking
 
-### 1) Authenticate
+`enablePrivateEndpoints=true` creates:
 
-```powershell
-az login
-az account set --subscription "<your-subscription-id>"
+- VNet `*-vnet`
+- `cae-subnet` delegated to Container Apps
+- `pe-subnet` for Private Endpoints
+- `pg-subnet` reserved/delegated for future PostgreSQL private access
+- Private Endpoints + DNS zones for PostgreSQL, Cosmos DB SQL, Storage Blob, and Storage Queue
+
+Prod enables private endpoints by default in `parameters/prod.bicepparam`.
+
+## Monitoring stack
+
+`monitoring.bicep` provisions Log Analytics and workspace-based Application Insights. Data modules attach diagnostic settings for PostgreSQL, Cosmos DB, and Storage. Alerts cover high error rate, DB connection failures, Key Vault access denied, and ACR push failures. Import `dashboards/main_dashboard.json` into Azure Portal dashboards as a starter operational view.
+
+## Deployment flow
+
+```mermaid
+flowchart TD
+  PR[Pull request] --> CI[build.yml quality gates]
+  CI --> Merge[Merge to main]
+  Merge --> Dev[deploy-dev what-if + deploy]
+  Dev --> Smoke[Smoke tests /health + /openapi.json]
+  Smoke -->|pass| Staging[deploy-staging + integration tests]
+  Smoke -->|fail| Rollback[Activate previous Container App revisions]
+  Staging --> Prod[Manual deploy-prod]
+  Prod --> ProdSmoke[Smoke tests]
+  ProdSmoke -->|fail| ProdRollback[Activate previous prod revisions]
 ```
 
-### 2) Build / validate
+## Validate locally
 
 ```powershell
 az bicep build --file infra\main.bicep
-az deployment sub validate `
-  --location eastus `
-  --template-file infra\main.bicep `
-  --parameters infra\parameters\dev.bicepparam `
-  --parameters postgresAdminPassword=$env:POSTGRES_ADMIN_PASSWORD
+az bicep build-params --file infra\parameters\dev.bicepparam
+az bicep build-params --file infra\parameters\staging.bicepparam
+az bicep build-params --file infra\parameters\prod.bicepparam
+docker compose -f docker-compose.yml -f docker-compose.dev.yml config
 ```
 
-### 3) Deploy to dev
+## Deploy
 
 ```powershell
-$env:POSTGRES_ADMIN_PASSWORD = "<strong-password>"
-
-az deployment sub create `
-  --name fsi-dev-$(Get-Date -Format yyyyMMddHHmm) `
+$env:POSTGRES_ADMIN_PASSWORD = '<strong-password>'
+az deployment sub what-if `
   --location eastus `
   --template-file infra\main.bicep `
   --parameters infra\parameters\dev.bicepparam `
-  --parameters postgresAdminPassword=$env:POSTGRES_ADMIN_PASSWORD
+  --parameters postgresAdminPassword=$env:POSTGRES_ADMIN_PASSWORD `
+  --no-pretty-print
 ```
-
-Deploy to staging / prod by switching the `--parameters` file. Prod deploys
-should only be triggered via the `deploy-prod` GitHub Actions workflow with the
-manual approval gate.
-
-### 4) Post-deploy
-
-After the first deployment:
-
-1. **Push images.** The Container Apps initially run the
-   `mcr.microsoft.com/k8se/quickstart` placeholder image. The GitHub Actions
-   `deploy-dev.yml` workflow will build the real images, push to ACR, and
-   `az containerapp update --image ...` each app.
-2. **Run database migrations.**
-   ```powershell
-   # Pull connection string from Key Vault
-   $pgConn = az keyvault secret show --vault-name <kv-name> --name postgres-connection-string --query value -o tsv
-   $env:DATABASE_URL = $pgConn
-   # Then run the API squad's alembic upgrade head (see api/README.md)
-   ```
-3. **Seed Cosmos containers.** A seeding script lives with the Backend squad
-   (`api/scripts/seed_cosmos.py`). Authenticate with the UAMI or your user
-   identity; the script reads `COSMOS_ENDPOINT` from the App Insights resource
-   group outputs.
-4. **Verify App Insights.** Open the App Insights resource (name
-   `<prefix>-<env>-appi`) in the portal — Live Metrics should show traffic
-   once the API container app starts receiving requests.
-
-## Outputs
-
-The top-level deployment surfaces these outputs (consumed by `azd` and the
-GitHub Actions workflows):
-
-- `resourceGroupName`
-- `acrLoginServer`
-- `keyVaultUri`
-- `appInsightsName`
-- `cosmosEndpoint`
-- `postgresFqdn`
-- `storageAccountName`
-- `apiFqdn`, `frontendFqdn`, `voiceAgentFqdn`
-- `userAssignedIdentityClientId`
-
-## Troubleshooting
-
-| Symptom | Likely cause | Fix |
-|---|---|---|
-| `RoleAssignmentExists` on re-deploy | Idempotent re-deploy already exists | Safe to ignore |
-| Container App stuck pulling image | UAMI missing AcrPull on ACR | Re-run `acr` module, verify role assignment |
-| Key Vault secret 403 from Container App | UAMI not Secrets User on KV | Check `keyvault` module `accessPrincipalIds` |
-| Postgres password rejected | Doesn't meet complexity rules | Use 12+ chars w/ upper, lower, digit, symbol |
-
-See also `docs/NEW_SUBSCRIPTION_BOOTSTRAP.md` for the `azd`-based onboarding flow.

@@ -1,20 +1,6 @@
 // =============================================================================
 // postgres.bicep
-// Provisions Azure Database for PostgreSQL Flexible Server with a single DB.
-//
-// Inputs:
-//   prefix, env, location, tags
-//   administratorLogin       - admin username
-//   administratorPassword    - @secure() admin password (from Key Vault / param file)
-//   skuName, skuTier         - compute SKU
-//   storageSizeGB
-//   postgresVersion
-//   databaseName
-// Outputs:
-//   postgresServerId
-//   postgresServerName
-//   postgresFqdn
-//   databaseName
+// Provisions Azure Database for PostgreSQL Flexible Server with diagnostics.
 // =============================================================================
 
 @description('Resource name prefix.')
@@ -55,6 +41,14 @@ param postgresVersion string = '16'
 @description('Application database name.')
 param databaseName string = 'fsi'
 
+@description('Native backup retention in days.')
+@minValue(7)
+@maxValue(35)
+param backupRetentionDays int = 7
+
+@description('Log Analytics workspace id for diagnostic settings. Empty disables diagnostics.')
+param logAnalyticsWorkspaceId string = ''
+
 var postgresServerName = toLower('${prefix}-${env}-pg-${uniqueString(resourceGroup().id)}')
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
@@ -74,11 +68,11 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
       autoGrow: 'Enabled'
     }
     backup: {
-      backupRetentionDays: 7
-      geoRedundantBackup: 'Disabled'
+      backupRetentionDays: backupRetentionDays
+      geoRedundantBackup: env == 'prod' ? 'Enabled' : 'Disabled'
     }
     highAvailability: {
-      mode: 'Disabled'
+      mode: env == 'prod' ? 'ZoneRedundant' : 'Disabled'
     }
     authConfig: {
       activeDirectoryAuth: 'Enabled'
@@ -103,6 +97,21 @@ resource appDatabase 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-0
   properties: {
     charset: 'UTF8'
     collation: 'en_US.utf8'
+  }
+}
+
+resource diagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!empty(logAnalyticsWorkspaceId)) {
+  name: 'send-to-log-analytics'
+  scope: postgres
+  properties: {
+    workspaceId: logAnalyticsWorkspaceId
+    logs: [
+      { category: 'PostgreSQLLogs', enabled: true }
+      { category: 'PostgreSQLFlexSessions', enabled: true }
+    ]
+    metrics: [
+      { category: 'AllMetrics', enabled: true }
+    ]
   }
 }
 

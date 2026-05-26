@@ -1,13 +1,8 @@
 // =============================================================================
 // main.bicep
-// Top-level subscription-scoped template. Provisions resource group, then all
-// platform resources for the Insurance Domain FSI Platform v2.0 Phase 1.
-//
-// Deploy:
-//   az deployment sub create \
-//     --location eastus \
-//     --template-file infra/main.bicep \
-//     --parameters infra/parameters/dev.bicepparam
+// Top-level subscription-scoped template for Insurance Domain FSI Platform v2.0.
+// Phase 2 adds per-service identities, private endpoints, Front Door/WAF,
+// native backups, and observability hardening.
 // =============================================================================
 
 targetScope = 'subscription'
@@ -56,7 +51,27 @@ param postgresSku object = {
 @description('Whether to enable Key Vault purge protection (recommended true for prod).')
 param keyVaultPurgeProtection bool = false
 
+@description('Enable VNet-integrated private endpoints for data services.')
+param enablePrivateEndpoints bool = false
+
+@description('Enable Azure Front Door Standard + WAF for public ingress.')
+param enableFrontDoor bool = false
+
+@description('Native PostgreSQL backup retention in days.')
+@minValue(7)
+@maxValue(35)
+param postgresBackupRetentionDays int = 7
+
+@description('Enable Cosmos DB continuous backup.')
+param enableCosmosContinuousBackup bool = false
+
 var rgName = '${prefix}-${env}-rg'
+var appServices = [
+  'api'
+  'frontend'
+  'claims-function'
+  'voice-agent'
+]
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: rgName
@@ -64,7 +79,6 @@ resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   tags: tags
 }
 
-// User-assigned managed identity shared by all container apps for ACR pull + KV access.
 module identity 'modules/identity.bicep' = {
   scope: rg
   name: 'identity'
@@ -87,6 +101,17 @@ module monitoring 'modules/monitoring.bicep' = {
   }
 }
 
+module network 'modules/network.bicep' = if (enablePrivateEndpoints) {
+  scope: rg
+  name: 'network'
+  params: {
+    prefix: prefix
+    env: env
+    location: location
+    tags: tags
+  }
+}
+
 module keyVault 'modules/keyvault.bicep' = {
   scope: rg
   name: 'keyvault'
@@ -96,7 +121,11 @@ module keyVault 'modules/keyvault.bicep' = {
     location: location
     tags: tags
     enablePurgeProtection: keyVaultPurgeProtection
-    accessPrincipalIds: [ identity.outputs.principalId ]
+    accessPrincipalIds: [
+      identity.outputs.identities.api.principalId
+      identity.outputs.identities['claims-function'].principalId
+      identity.outputs.identities['voice-agent'].principalId
+    ]
   }
 }
 
@@ -108,7 +137,7 @@ module acr 'modules/acr.bicep' = {
     env: env
     location: location
     tags: tags
-    pullPrincipalIds: [ identity.outputs.principalId ]
+    pullPrincipalIds: [for serviceName in appServices: identity.outputs.identities[serviceName].principalId]
   }
 }
 
@@ -120,6 +149,12 @@ module cosmos 'modules/cosmos.bicep' = {
     env: env
     location: location
     tags: tags
+    dataContributorPrincipalIds: [
+      identity.outputs.identities.api.principalId
+      identity.outputs.identities['claims-function'].principalId
+    ]
+    logAnalyticsWorkspaceId: monitoring.outputs.logAnalyticsId
+    enableContinuousBackup: enableCosmosContinuousBackup
   }
 }
 
@@ -135,6 +170,8 @@ module postgres 'modules/postgres.bicep' = {
     administratorPassword: postgresAdminPassword
     skuName: postgresSku.name
     skuTier: postgresSku.tier
+    backupRetentionDays: postgresBackupRetentionDays
+    logAnalyticsWorkspaceId: monitoring.outputs.logAnalyticsId
   }
 }
 
@@ -146,13 +183,42 @@ module storage 'modules/storage.bicep' = {
     env: env
     location: location
     tags: tags
-    blobDataPrincipalIds: [ identity.outputs.principalId ]
-    queueDataPrincipalIds: [ identity.outputs.principalId ]
+    skuName: env == 'prod' ? 'Standard_RAGRS' : 'Standard_LRS'
+    blobDataPrincipalIds: [
+      identity.outputs.identities.api.principalId
+      identity.outputs.identities['claims-function'].principalId
+    ]
+    queueDataPrincipalIds: [ identity.outputs.identities['claims-function'].principalId ]
+    logAnalyticsWorkspaceId: monitoring.outputs.logAnalyticsId
   }
 }
 
-// Seed secrets into Key Vault. The Postgres password is supplied at deploy time;
-// Cosmos/App Insights connection strings are looked up from the underlying resources.
+module backups 'modules/backup.bicep' = {
+  scope: rg
+  name: 'backup-policy'
+  params: {
+    env: env
+    postgresBackupRetentionDays: postgresBackupRetentionDays
+    cosmosContinuousBackup: enableCosmosContinuousBackup
+  }
+}
+
+module privateEndpoints 'modules/private_endpoints.bicep' = if (enablePrivateEndpoints) {
+  scope: rg
+  name: 'private-endpoints'
+  params: {
+    prefix: prefix
+    env: env
+    location: location
+    tags: tags
+    vnetId: network!.outputs.vnetId
+    privateEndpointSubnetId: network!.outputs.privateEndpointSubnetId
+    postgresServerId: postgres.outputs.postgresServerId
+    cosmosAccountId: cosmos.outputs.cosmosAccountId
+    storageAccountId: storage.outputs.storageAccountId
+  }
+}
+
 module secrets 'modules/secrets.bicep' = {
   scope: rg
   name: 'secrets'
@@ -168,7 +234,6 @@ module secrets 'modules/secrets.bicep' = {
   }
 }
 
-// Shared Container Apps Environment is created with the first app (api).
 module apiApp 'modules/containerapps.bicep' = {
   scope: rg
   name: 'app-api'
@@ -180,6 +245,7 @@ module apiApp 'modules/containerapps.bicep' = {
     createEnvironment: true
     logAnalyticsCustomerId: monitoring.outputs.logAnalyticsCustomerId
     logAnalyticsSharedKey: monitoring.outputs.logAnalyticsSharedKey
+    infrastructureSubnetId: enablePrivateEndpoints ? network!.outputs.caeSubnetId : ''
     serviceName: 'api'
     image: images.api
     acrLoginServer: acr.outputs.acrLoginServer
@@ -189,7 +255,7 @@ module apiApp 'modules/containerapps.bicep' = {
     maxReplicas: 5
     cpu: '0.5'
     memory: '1.0Gi'
-    userAssignedIdentityId: identity.outputs.identityId
+    userAssignedIdentityId: identity.outputs.identities.api.identityId
     envVars: [
       { name: 'ENVIRONMENT', value: env }
       { name: 'POSTGRES_HOST', value: postgres.outputs.postgresFqdn }
@@ -199,11 +265,11 @@ module apiApp 'modules/containerapps.bicep' = {
       { name: 'STORAGE_BLOB_ENDPOINT', value: storage.outputs.blobEndpoint }
       { name: 'STORAGE_QUEUE_ENDPOINT', value: storage.outputs.queueEndpoint }
       { name: 'KEYVAULT_URI', value: keyVault.outputs.keyVaultUri }
-      { name: 'AZURE_CLIENT_ID', value: identity.outputs.clientId }
+      { name: 'AZURE_CLIENT_ID', value: identity.outputs.identities.api.clientId }
+      { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: monitoring.outputs.appInsightsConnectionString }
     ]
     secretRefs: [
       { name: 'POSTGRES_PASSWORD', keyVaultUrl: '${keyVault.outputs.keyVaultUri}secrets/postgres-admin-password' }
-      { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', keyVaultUrl: '${keyVault.outputs.keyVaultUri}secrets/appinsights-connection-string' }
     ]
   }
   dependsOn: [ secrets ]
@@ -227,14 +293,13 @@ module frontendApp 'modules/containerapps.bicep' = {
     maxReplicas: 5
     cpu: '0.5'
     memory: '1.0Gi'
-    userAssignedIdentityId: identity.outputs.identityId
+    userAssignedIdentityId: identity.outputs.identities.frontend.identityId
     envVars: [
       { name: 'ENVIRONMENT', value: env }
       { name: 'NEXT_PUBLIC_API_URL', value: 'https://${apiApp.outputs.appFqdn}' }
+      { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: monitoring.outputs.appInsightsConnectionString }
     ]
-    secretRefs: [
-      { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', keyVaultUrl: '${keyVault.outputs.keyVaultUri}secrets/appinsights-connection-string' }
-    ]
+    secretRefs: []
   }
 }
 
@@ -256,16 +321,15 @@ module claimsFunctionApp 'modules/containerapps.bicep' = {
     maxReplicas: 3
     cpu: '0.5'
     memory: '1.0Gi'
-    userAssignedIdentityId: identity.outputs.identityId
+    userAssignedIdentityId: identity.outputs.identities['claims-function'].identityId
     envVars: [
       { name: 'ENVIRONMENT', value: env }
       { name: 'STORAGE_QUEUE_ENDPOINT', value: storage.outputs.queueEndpoint }
       { name: 'COSMOS_ENDPOINT', value: cosmos.outputs.cosmosEndpoint }
-      { name: 'AZURE_CLIENT_ID', value: identity.outputs.clientId }
+      { name: 'AZURE_CLIENT_ID', value: identity.outputs.identities['claims-function'].clientId }
+      { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: monitoring.outputs.appInsightsConnectionString }
     ]
-    secretRefs: [
-      { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', keyVaultUrl: '${keyVault.outputs.keyVaultUri}secrets/appinsights-connection-string' }
-    ]
+    secretRefs: []
   }
 }
 
@@ -287,15 +351,28 @@ module voiceAgentApp 'modules/containerapps.bicep' = {
     maxReplicas: 3
     cpu: '0.5'
     memory: '1.0Gi'
-    userAssignedIdentityId: identity.outputs.identityId
+    userAssignedIdentityId: identity.outputs.identities['voice-agent'].identityId
     envVars: [
       { name: 'ENVIRONMENT', value: env }
       { name: 'API_URL', value: 'https://${apiApp.outputs.appFqdn}' }
-      { name: 'AZURE_CLIENT_ID', value: identity.outputs.clientId }
+      { name: 'AZURE_CLIENT_ID', value: identity.outputs.identities['voice-agent'].clientId }
+      { name: 'KEYVAULT_URI', value: keyVault.outputs.keyVaultUri }
+      { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: monitoring.outputs.appInsightsConnectionString }
     ]
-    secretRefs: [
-      { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', keyVaultUrl: '${keyVault.outputs.keyVaultUri}secrets/appinsights-connection-string' }
-    ]
+    secretRefs: []
+  }
+}
+
+module frontDoor 'modules/frontdoor.bicep' = if (enableFrontDoor) {
+  scope: rg
+  name: 'frontdoor'
+  params: {
+    prefix: prefix
+    env: env
+    location: location
+    tags: tags
+    frontendFqdn: frontendApp.outputs.appFqdn
+    apiFqdn: apiApp.outputs.appFqdn
   }
 }
 
@@ -309,4 +386,8 @@ output storageAccountName string = storage.outputs.storageAccountName
 output apiFqdn string = apiApp.outputs.appFqdn
 output frontendFqdn string = frontendApp.outputs.appFqdn
 output voiceAgentFqdn string = voiceAgentApp.outputs.appFqdn
-output userAssignedIdentityClientId string = identity.outputs.clientId
+output apiIdentityClientId string = identity.outputs.identities.api.clientId
+output frontendIdentityClientId string = identity.outputs.identities.frontend.clientId
+output claimsFunctionIdentityClientId string = identity.outputs.identities['claims-function'].clientId
+output voiceAgentIdentityClientId string = identity.outputs.identities['voice-agent'].clientId
+output frontDoorEndpointHostName string = enableFrontDoor ? frontDoor!.outputs.frontDoorEndpointHostName : ''

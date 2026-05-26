@@ -1,19 +1,6 @@
 // =============================================================================
 // storage.bicep
-// Provisions a Storage Account with blob containers and queues.
-//
-// Inputs:
-//   prefix, env, location, tags
-//   skuName               - e.g. Standard_LRS
-//   blobContainers        - array of container names
-//   queues                - array of queue names
-//   blobDataPrincipalIds  - principals to grant Storage Blob Data Contributor
-//   queueDataPrincipalIds - principals to grant Storage Queue Data Contributor
-// Outputs:
-//   storageAccountId
-//   storageAccountName
-//   blobEndpoint
-//   queueEndpoint
+// Provisions a Storage Account with blob containers, queues, RBAC, diagnostics.
 // =============================================================================
 
 @description('Resource name prefix.')
@@ -30,7 +17,7 @@ param location string
 param tags object = {}
 
 @description('Storage SKU.')
-@allowed([ 'Standard_LRS', 'Standard_ZRS', 'Standard_GRS' ])
+@allowed([ 'Standard_LRS', 'Standard_ZRS', 'Standard_GRS', 'Standard_RAGRS' ])
 param skuName string = 'Standard_LRS'
 
 @description('Blob containers to create.')
@@ -54,8 +41,9 @@ param blobDataPrincipalIds array = []
 @description('Principals granted Storage Queue Data Contributor.')
 param queueDataPrincipalIds array = []
 
-// Storage account names: 3-24 chars, lowercase alphanumeric only.
-// uniqueString returns 13 chars + prefix/env (>=4) + 'st' (2) → always ≥19 chars.
+@description('Log Analytics workspace id for diagnostic settings. Empty disables diagnostics.')
+param logAnalyticsWorkspaceId string = ''
+
 #disable-next-line BCP334
 var storageAccountName = toLower(take(replace('${prefix}${env}st${uniqueString(resourceGroup().id)}', '-', ''), 24))
 
@@ -88,7 +76,11 @@ resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01'
   properties: {
     deleteRetentionPolicy: {
       enabled: true
-      days: 7
+      days: env == 'prod' ? 30 : 7
+    }
+    containerDeleteRetentionPolicy: {
+      enabled: true
+      days: env == 'prod' ? 30 : 7
     }
   }
 }
@@ -113,10 +105,7 @@ resource queueResources 'Microsoft.Storage/storageAccounts/queueServices/queues@
   properties: {}
 }]
 
-// Storage Blob Data Contributor: ba92f5b4-2d11-453d-a403-e96b0029c9fe
 var blobContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
-
-// Storage Queue Data Contributor: 974c5e8b-45b9-4653-ba55-5f855dd0fb88
 var queueContributorRoleId = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
 
 resource blobAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for principalId in blobDataPrincipalIds: {
@@ -138,6 +127,49 @@ resource queueAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01' =
     principalType: 'ServicePrincipal'
   }
 }]
+
+resource storageDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!empty(logAnalyticsWorkspaceId)) {
+  name: 'send-storage-to-log-analytics'
+  scope: storage
+  properties: {
+    workspaceId: logAnalyticsWorkspaceId
+    metrics: [
+      { category: 'Transaction', enabled: true }
+    ]
+  }
+}
+
+resource blobDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!empty(logAnalyticsWorkspaceId)) {
+  name: 'send-blob-to-log-analytics'
+  scope: blobService
+  properties: {
+    workspaceId: logAnalyticsWorkspaceId
+    logs: [
+      { category: 'StorageRead', enabled: true }
+      { category: 'StorageWrite', enabled: true }
+      { category: 'StorageDelete', enabled: true }
+    ]
+    metrics: [
+      { category: 'Transaction', enabled: true }
+    ]
+  }
+}
+
+resource queueDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!empty(logAnalyticsWorkspaceId)) {
+  name: 'send-queue-to-log-analytics'
+  scope: queueService
+  properties: {
+    workspaceId: logAnalyticsWorkspaceId
+    logs: [
+      { category: 'StorageRead', enabled: true }
+      { category: 'StorageWrite', enabled: true }
+      { category: 'StorageDelete', enabled: true }
+    ]
+    metrics: [
+      { category: 'Transaction', enabled: true }
+    ]
+  }
+}
 
 output storageAccountId string = storage.id
 output storageAccountName string = storage.name

@@ -1,28 +1,6 @@
 // =============================================================================
 // containerapps.bicep
 // Provisions a Container Apps Environment plus a single Container App.
-// Designed to be invoked once per service (api, frontend, claims-function, voice-agent).
-//
-// Inputs:
-//   prefix, env, location, tags
-//   environmentName             - shared CAE name (if exists, reuse)
-//   logAnalyticsCustomerId      - Log Analytics workspaceId for CAE
-//   logAnalyticsSharedKey       - @secure() shared key for CAE
-//   createEnvironment           - if true, deploy the CAE in this module
-//   serviceName                 - app name (e.g. 'api')
-//   image                       - full container image ref incl. tag
-//   acrLoginServer              - ACR login server for managed identity pull
-//   targetPort                  - ingress port
-//   external                    - external ingress
-//   minReplicas / maxReplicas
-//   cpu / memory                - e.g. '0.5' / '1.0Gi'
-//   envVars                     - array of { name, value } (non-secret)
-//   secretRefs                  - array of { name, keyVaultUrl } (mounted as env via KV reference)
-//   userAssignedIdentityId      - resource id of UAMI for KV + ACR pull
-// Outputs:
-//   environmentId
-//   appId
-//   appFqdn
 // =============================================================================
 
 @description('Resource name prefix.')
@@ -50,6 +28,9 @@ param logAnalyticsCustomerId string = ''
 @description('Log Analytics shared key (required when createEnvironment=true).')
 @secure()
 param logAnalyticsSharedKey string = ''
+
+@description('Optional infrastructure subnet id for VNet-integrated Container Apps Environment.')
+param infrastructureSubnetId string = ''
 
 @description('Service name (e.g. api, frontend).')
 param serviceName string
@@ -86,14 +67,14 @@ param envVars array = []
 @description('Secret refs as { name, keyVaultUrl }. Mounted as env vars sourced from Key Vault.')
 param secretRefs array = []
 
-@description('User-assigned managed identity resource id (for ACR pull + KV).')
+@description('User-assigned managed identity resource id (for ACR pull + optional KV refs).')
 param userAssignedIdentityId string
 
 resource cae 'Microsoft.App/managedEnvironments@2024-03-01' = if (createEnvironment) {
   name: environmentName
   location: location
   tags: tags
-  properties: {
+  properties: union({
     appLogsConfiguration: {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {
@@ -101,8 +82,13 @@ resource cae 'Microsoft.App/managedEnvironments@2024-03-01' = if (createEnvironm
         sharedKey: logAnalyticsSharedKey
       }
     }
-    zoneRedundant: false
-  }
+    zoneRedundant: env == 'prod'
+  }, !empty(infrastructureSubnetId) ? {
+    vnetConfiguration: {
+      infrastructureSubnetId: infrastructureSubnetId
+      internal: env == 'prod'
+    }
+  } : {})
 }
 
 resource existingCae 'Microsoft.App/managedEnvironments@2024-03-01' existing = if (!createEnvironment) {
@@ -110,13 +96,11 @@ resource existingCae 'Microsoft.App/managedEnvironments@2024-03-01' existing = i
 }
 
 var environmentId = createEnvironment ? cae.id : existingCae.id
-
 var secretsArray = [for s in secretRefs: {
   name: toLower(s.name)
   keyVaultUrl: s.keyVaultUrl
   identity: userAssignedIdentityId
 }]
-
 var secretEnvVars = [for s in secretRefs: {
   name: s.name
   secretRef: toLower(s.name)
@@ -125,7 +109,7 @@ var secretEnvVars = [for s in secretRefs: {
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${prefix}-${env}-${serviceName}'
   location: location
-  tags: tags
+  tags: union(tags, { service: serviceName })
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: {
@@ -134,7 +118,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
   }
   properties: {
     environmentId: environmentId
-    configuration: {
+    configuration: union({
       activeRevisionsMode: 'Single'
       ingress: {
         external: external
@@ -154,8 +138,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           identity: userAssignedIdentityId
         }
       ]
-      secrets: secretsArray
-    }
+    }, length(secretsArray) > 0 ? { secrets: secretsArray } : {})
     template: {
       containers: [
         {

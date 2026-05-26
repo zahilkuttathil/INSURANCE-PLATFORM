@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write    # required for OIDC federated login
+  id-token: write
   contents: read
+  actions: read
 
 concurrency:
   group: deploy-dev
@@ -26,43 +27,45 @@ jobs:
       acrLoginServer: ${{ steps.outs.outputs.acrLoginServer }}
       resourceGroupName: ${{ steps.outs.outputs.resourceGroupName }}
       apiFqdn: ${{ steps.outs.outputs.apiFqdn }}
+      frontendFqdn: ${{ steps.outs.outputs.frontendFqdn }}
     steps:
       - uses: actions/checkout@v4
-
       - name: Azure login (OIDC)
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Deploy infra
-        id: deploy
-        uses: azure/cli@v2
+      - name: Bicep what-if
         env:
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
-        with:
-          azcliversion: latest
-          inlineScript: |
-            DEPLOYMENT_NAME="fsi-${ENV_NAME}-$(date +%Y%m%d%H%M%S)"
-            az deployment sub create \
-              --name "$DEPLOYMENT_NAME" \
-              --location "$AZURE_LOCATION" \
-              --template-file infra/main.bicep \
-              --parameters "$PARAM_FILE" \
-              --parameters postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
-              --output json > deployment.json
-            echo "DEPLOYMENT_NAME=$DEPLOYMENT_NAME" >> "$GITHUB_ENV"
-
+        run: |
+          az deployment sub what-if \
+            --location "$AZURE_LOCATION" \
+            --template-file infra/main.bicep \
+            --parameters "$PARAM_FILE" \
+            --parameters postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
+            --no-pretty-print
+      - name: Deploy infra
+        id: deploy
+        env:
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+        run: |
+          DEPLOYMENT_NAME="fsi-${ENV_NAME}-$(date +%Y%m%d%H%M%S)"
+          az deployment sub create \
+            --name "$DEPLOYMENT_NAME" \
+            --location "$AZURE_LOCATION" \
+            --template-file infra/main.bicep \
+            --parameters "$PARAM_FILE" \
+            --parameters postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
+            --output json > deployment.json
       - name: Extract outputs
         id: outs
         run: |
-          ACR=$(jq -r '.properties.outputs.acrLoginServer.value' deployment.json)
-          RG=$(jq -r '.properties.outputs.resourceGroupName.value' deployment.json)
-          API_FQDN=$(jq -r '.properties.outputs.apiFqdn.value' deployment.json)
-          echo "acrLoginServer=$ACR" >> "$GITHUB_OUTPUT"
-          echo "resourceGroupName=$RG" >> "$GITHUB_OUTPUT"
-          echo "apiFqdn=$API_FQDN" >> "$GITHUB_OUTPUT"
+          echo "acrLoginServer=$(jq -r '.properties.outputs.acrLoginServer.value' deployment.json)" >> "$GITHUB_OUTPUT"
+          echo "resourceGroupName=$(jq -r '.properties.outputs.resourceGroupName.value' deployment.json)" >> "$GITHUB_OUTPUT"
+          echo "apiFqdn=$(jq -r '.properties.outputs.apiFqdn.value' deployment.json)" >> "$GITHUB_OUTPUT"
+          echo "frontendFqdn=$(jq -r '.properties.outputs.frontendFqdn.value' deployment.json)" >> "$GITHUB_OUTPUT"
 
   build-and-push:
     name: Build & push ${{ matrix.service }}
@@ -74,22 +77,17 @@ jobs:
         service: [api, frontend, voice-agent]
     steps:
       - uses: actions/checkout@v4
-
       - name: Azure login (OIDC)
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
       - name: ACR login
         run: |
           ACR_NAME="${{ needs.provision.outputs.acrLoginServer }}"
-          ACR_NAME="${ACR_NAME%%.*}"
-          az acr login --name "$ACR_NAME"
-
+          az acr login --name "${ACR_NAME%%.*}"
       - uses: docker/setup-buildx-action@v3
-
       - name: Build & push
         uses: docker/build-push-action@v6
         with:
@@ -108,13 +106,7 @@ jobs:
     needs: [provision, build-and-push]
     strategy:
       matrix:
-        include:
-          - app: fsi-dev-api
-            image: api
-          - app: fsi-dev-frontend
-            image: frontend
-          - app: fsi-dev-voice-agent
-            image: voice-agent
+        service: [api, frontend, voice-agent]
     steps:
       - name: Azure login (OIDC)
         uses: azure/login@v2
@@ -122,25 +114,59 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: az containerapp update
+      - name: Capture previous active revision
+        run: |
+          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
+          az containerapp revision list --name "$APP" --resource-group "${{ needs.provision.outputs.resourceGroupName }}" \
+            --query "[?properties.active].name | [0]" -o tsv > previous-${{ matrix.service }}.txt
+      - name: Update app image
         run: |
           az containerapp update \
-            --name "${{ matrix.app }}" \
+            --name "fsi-${ENV_NAME}-${{ matrix.service }}" \
             --resource-group "${{ needs.provision.outputs.resourceGroupName }}" \
-            --image "${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.image }}:${{ github.sha }}"
+            --image "${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:${{ github.sha }}"
+      - name: Upload previous revision
+        uses: actions/upload-artifact@v4
+        with:
+          name: previous-${{ matrix.service }}
+          path: previous-${{ matrix.service }}.txt
+          retention-days: 1
 
   smoke-test:
-    name: Smoke test API
+    name: Smoke test and rollback on failure
     runs-on: ubuntu-latest
     needs: [provision, update-apps]
     steps:
-      - name: Curl /health
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: previous-*
+          merge-multiple: true
+      - name: Smoke test API
+        id: smoke
+        continue-on-error: true
         run: |
-          for i in 1 2 3 4 5; do
-            if curl -fsS "https://${{ needs.provision.outputs.apiFqdn }}/health"; then
-              echo "OK"; exit 0
-            fi
-            sleep 15
+          for endpoint in health openapi.json; do
+            ok=false
+            for i in 1 2 3 4 5 6; do
+              if curl -fsS "https://${{ needs.provision.outputs.apiFqdn }}/${endpoint}" >/dev/null; then ok=true; break; fi
+              sleep 15
+            done
+            if [ "$ok" != "true" ]; then exit 1; fi
           done
-          echo "::warning::Smoke test failed but not blocking"
+      - name: Azure login (OIDC)
+        if: steps.smoke.outcome == 'failure'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Roll back active revisions
+        if: steps.smoke.outcome == 'failure'
+        run: |
+          for service in api frontend voice-agent; do
+            rev=$(cat "previous-${service}.txt" 2>/dev/null || true)
+            if [ -n "$rev" ]; then
+              az containerapp revision activate --name "fsi-${ENV_NAME}-${service}" --resource-group "${{ needs.provision.outputs.resourceGroupName }}" --revision "$rev"
+            fi
+          done
+          exit 1

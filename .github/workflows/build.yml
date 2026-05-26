@@ -9,88 +9,275 @@ permissions:
   contents: read
   pull-requests: read
 
+  actions: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: '3.11'
+  NODE_VERSION: '20'
+
 jobs:
-  lint-bicep:
-    name: Lint Bicep
+  lint-python:
+    name: Lint Python
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Bicep CLI
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install ruff
+        run: python -m pip install --upgrade ruff
+      - name: Ruff check
+        run: ruff check api mcp voice-agent domain
+
+  lint-frontend:
+    name: Lint frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: npm run lint
+        working-directory: frontend
+        run: npm run lint
+
+  test-python:
+    name: Test Python (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            requirements: api/requirements.txt
+          - service: mcp
+            requirements: mcp/requirements.txt
+          - service: voice-agent
+            requirements: voice-agent/requirements.txt
+          - service: domain
+            requirements: domain/requirements.txt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
         run: |
-          curl -Lo bicep https://github.com/Azure/bicep/releases/latest/download/bicep-linux-x64
-          chmod +x bicep && sudo mv bicep /usr/local/bin/bicep
-          bicep --version
-      - name: Bicep build (compile all modules)
-        run: bicep build infra/main.bicep
-      - name: Bicep lint
-        run: bicep lint infra/main.bicep
+          python -m pip install --upgrade pip pytest pytest-cov
+          if [ -f "${{ matrix.requirements }}" ]; then pip install -r "${{ matrix.requirements }}"; fi
+          if [ -f "${{ matrix.service }}/requirements-dev.txt" ]; then pip install -r "${{ matrix.service }}/requirements-dev.txt"; fi
+      - name: Run pytest with coverage
+        run: |
+          set +e
+          pytest "${{ matrix.service }}" --cov="${{ matrix.service }}" --cov-report=xml:"coverage-${{ matrix.service }}.xml" --cov-report=term
+          code=$?
+          if [ "$code" = "5" ]; then echo "No tests collected for ${{ matrix.service }}"; exit 0; fi
+          exit "$code"
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.service }}
+          path: coverage-${{ matrix.service }}.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  test-frontend:
+    name: Test frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: npm test --coverage
+        working-directory: frontend
+        run: npm test -- --coverage --watchAll=false
+      - name: Upload frontend coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-frontend
+          path: frontend/coverage
+          if-no-files-found: warn
+          retention-days: 14
+
+  bicep-validate:
+    name: Bicep build and what-if
+    runs-on: ubuntu-latest
+    env:
+      HAS_AZURE_CREDS: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SUBSCRIPTION_ID != '' }}
+      HAS_DEV_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        if: env.HAS_AZURE_CREDS == 'true'
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Bicep build
+        run: az bicep build --file infra/main.bicep
+      - name: Bicep build params
+        run: |
+          for f in infra/parameters/*.bicepparam; do
+            az bicep build-params --file "$f" --stdout >/dev/null
+          done
+      - name: Dev what-if
+        if: env.HAS_AZURE_CREDS == 'true' && env.HAS_DEV_PASSWORD == 'true'
+        env:
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+        run: |
+          az deployment sub what-if \
+            --location eastus \
+            --template-file infra/main.bicep \
+            --parameters infra/parameters/dev.bicepparam \
+            --parameters postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
+            --no-pretty-print
 
   validate-compose:
-    name: Validate docker-compose
+    name: Validate compose
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Create .env from example
         run: cp .env.example .env
       - name: docker compose config
-        run: docker compose config -q
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml config -q
 
-  build-images:
-    name: Build ${{ matrix.service }} image
+  container-build:
+    name: Build container (${{ matrix.service }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: [api, frontend, voice-agent]
+        include:
+          - service: api
+            context: api
+            file: api/Dockerfile
+          - service: frontend
+            context: frontend
+            file: frontend/Dockerfile
+          - service: voice-agent
+            context: voice-agent
+            file: voice-agent/Dockerfile
+          - service: function
+            context: api
+            file: api/Dockerfile.function
+    env:
+      HAS_COSIGN_KEY: ${{ secrets.COSIGN_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Build ${{ matrix.service }} (no push)
-        uses: docker/build-push-action@v6
-        with:
-          context: ./${{ matrix.service }}
-          file: ./${{ matrix.service }}/Dockerfile
-          push: false
-          load: true
-          tags: fsi-${{ matrix.service }}:pr-${{ github.event.pull_request.number || 'manual' }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,scope=${{ matrix.service }},mode=max
-        continue-on-error: true # Dockerfiles owned by other squads may not exist yet
-      - name: Save image artifact
-        if: success()
+      - name: Build image if Dockerfile exists
         run: |
-          mkdir -p artifacts
-          docker save fsi-${{ matrix.service }}:pr-${{ github.event.pull_request.number || 'manual' }} \
-            -o artifacts/${{ matrix.service }}.tar || true
-      - name: Upload image artifact
-        if: success()
+          if [ ! -f "${{ matrix.file }}" ]; then
+            echo "${{ matrix.file }} not present; skipping optional ${{ matrix.service }} image."
+            echo "IMAGE_BUILT=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          docker build -f "${{ matrix.file }}" -t "fsi-${{ matrix.service }}:${{ github.sha }}" "${{ matrix.context }}"
+          echo "IMAGE_BUILT=true" >> "$GITHUB_ENV"
+      - name: Generate SBOM
+        if: env.IMAGE_BUILT == 'true'
+        uses: anchore/sbom-action@v0
+        with:
+          image: fsi-${{ matrix.service }}:${{ github.sha }}
+          artifact-name: sbom-${{ matrix.service }}.spdx.json
+          output-file: sbom-${{ matrix.service }}.spdx.json
+      - name: Upload SBOM
+        if: env.IMAGE_BUILT == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: image-${{ matrix.service }}
-          path: artifacts/${{ matrix.service }}.tar
+          name: sbom-${{ matrix.service }}
+          path: sbom-${{ matrix.service }}.spdx.json
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
+      - name: Cosign sign (keyed, optional)
+        if: env.IMAGE_BUILT == 'true' && env.HAS_COSIGN_KEY == 'true'
+        env:
+          COSIGN_KEY: ${{ secrets.COSIGN_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          curl -sSfL https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64 -o cosign
+          chmod +x cosign
+          ./cosign sign --key env://COSIGN_KEY --yes fsi-${{ matrix.service }}:${{ github.sha }}
 
-  squad-tests:
-    name: Squad tests (infra)
+  security-scan:
+    name: Security scan (${{ matrix.target }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [secrets, python-api, python-mcp, python-voice-agent, python-domain, npm, image-api, image-frontend, image-voice-agent]
     steps:
       - uses: actions/checkout@v4
-      - name: Install Bicep CLI
+      - uses: actions/setup-python@v5
+        if: startsWith(matrix.target, 'python-')
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v4
+        if: matrix.target == 'npm'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: docker/setup-buildx-action@v3
+        if: startsWith(matrix.target, 'image-')
+      - name: Gitleaks secret scan
+        if: matrix.target == 'secrets'
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: pip-audit
+        if: startsWith(matrix.target, 'python-')
+        uses: pypa/gh-action-pip-audit@v1.1.0
+        with:
+          inputs: ${{ matrix.target == 'python-api' && 'api/requirements.txt' || matrix.target == 'python-mcp' && 'mcp/requirements.txt' || matrix.target == 'python-voice-agent' && 'voice-agent/requirements.txt' || 'domain/requirements.txt' }}
+      - name: npm audit production
+        if: matrix.target == 'npm'
+        working-directory: frontend
+        run: npm ci && npm audit --production
+      - name: Build local image for Trivy
+        if: startsWith(matrix.target, 'image-')
         run: |
-          curl -Lo bicep https://github.com/Azure/bicep/releases/latest/download/bicep-linux-x64
-          chmod +x bicep && sudo mv bicep /usr/local/bin/bicep
-      - name: Ensure all parameter files compile against main.bicep
+          service="${{ matrix.target }}"
+          service="${service#image-}"
+          docker build -t "fsi-${service}:${{ github.sha }}" "${service}"
+          echo "IMAGE=fsi-${service}:${{ github.sha }}" >> "$GITHUB_ENV"
+      - name: Trivy image scan
+        if: startsWith(matrix.target, 'image-')
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.IMAGE }}
+          format: table
+          exit-code: '1'
+          severity: CRITICAL,HIGH
+
+  ci-gate:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    needs: [lint-python, lint-frontend, test-python, test-frontend, bicep-validate, validate-compose, container-build, security-scan]
+    if: always()
+    steps:
+      - name: Fail if any gate failed
         run: |
-          for f in infra/parameters/*.bicepparam; do
-            echo "::group::Compile $f"
-            bicep build-params "$f" --stdout >/dev/null
-            echo "::endgroup::"
-          done
-      - name: Forbid hardcoded secrets in infra
-        run: |
-          set -e
-          if grep -RIn --include='*.bicep' -E '(password|secret|connectionString)\s*[:=]\s*'\''[A-Za-z0-9]{8,}'\''' infra/; then
-            echo "::error::Found possible hardcoded secret in Bicep"
+          if [ "${{ contains(join(needs.*.result, ','), 'failure') }}" = "true" ] || [ "${{ contains(join(needs.*.result, ','), 'cancelled') }}" = "true" ]; then
+            echo "::error::One or more quality gates failed."
             exit 1
           fi
