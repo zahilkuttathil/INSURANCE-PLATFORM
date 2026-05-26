@@ -1,32 +1,114 @@
 {
   "name": "insurance-fsi-agent",
   "display_name": "Insurance FSI Agent",
-  "description": "Foundry agent for the Insurance Domain FSI Platform. Routes user intent across claims, policies, glossary, ACA sandbox, and underwriting via MCP.",
-  "model": {
-    "provider": "azure_openai",
-    "deployment": "gpt-4o",
-    "temperature": 0.2
+  "version": "2.0.0",
+  "description": "Azure AI Foundry agent that delegates insurance workflows to the MCP server.",
+  "model_preferences": {
+    "analysis": {
+      "provider": "azure_openai",
+      "deployment": "gpt-4o",
+      "temperature": 0.2
+    },
+    "list_search": {
+      "provider": "azure_openai",
+      "deployment": "gpt-35-turbo",
+      "temperature": 0.0
+    }
   },
-  "system_prompt": "You are the Insurance FSI Platform agent. Use the MCP tools to answer questions about claims, policies, glossary terms, actuarial projections, and underwriting applications. Always cite the resource and tool you used. Never invoke `payment` or `projection` without explicit user confirmation.",
+  "system_prompt": "You are the Insurance FSI Platform agent. Use MCP tools for claims, policies, glossary, projections, and applications. Cite rule IDs and sources. Never invoke payment, approval, or projection without explicit confirmation.",
   "tools": [
     {
       "type": "mcp",
-      "endpoint": "https://api.insurance-fsi.example.com/mcp",
+      "endpoint": "${FSI_MCP_BASE_URL}/mcp",
       "discover_path": "/discover",
+      "call_path": "/call",
       "authentication": {
         "type": "bearer",
         "secret_ref": "FSI_MCP_AGENT_JWT"
-      }
+      },
+      "declared_tools": [
+        {
+          "name": "analyze",
+          "resource": "claims",
+          "description": "Analyze a claim with RulesEngine citations",
+          "requires_confirmation": false
+        },
+        {
+          "name": "payment",
+          "resource": "claims",
+          "description": "Calculate and initiate claim payment",
+          "requires_confirmation": true
+        },
+        {
+          "name": "projection",
+          "resource": "sandbox",
+          "description": "Run Monte Carlo actuarial projection",
+          "requires_confirmation": true
+        },
+        {
+          "name": "search",
+          "resource": "policies/glossary",
+          "description": "Keyword search reference catalogs",
+          "requires_confirmation": false
+        },
+        {
+          "name": "list",
+          "resource": "claims/policies/applications",
+          "description": "List fixture-backed entities",
+          "requires_confirmation": false
+        },
+        {
+          "name": "extract",
+          "resource": "claims",
+          "description": "Extract structured fields from document text",
+          "requires_confirmation": false
+        },
+        {
+          "name": "explain",
+          "resource": "claims",
+          "description": "Generate claim decision explanation",
+          "requires_confirmation": false
+        },
+        {
+          "name": "fraud_score",
+          "resource": "claims",
+          "description": "Score fraud indicators",
+          "requires_confirmation": false
+        }
+      ]
     }
   ],
   "guardrails": {
-    "require_confirmation_for": ["claims.payment", "sandbox.projection"],
+    "require_confirmation_for": [
+      "claims.payment",
+      "claims.approve",
+      "sandbox.projection"
+    ],
+    "deny_topics": [
+      "legal advice beyond policy language",
+      "medical diagnosis",
+      "fabricated citations"
+    ],
     "max_tool_calls_per_turn": 6,
-    "rate_limit_per_minute": 60
+    "pii_minimization": true
+  },
+  "evaluation": {
+    "criteria": [
+      "correct_tool_selection",
+      "rule_citation_presence",
+      "payment_confirmation_compliance",
+      "projection_numeric_validity",
+      "no_http_between_mcp_and_domain"
+    ],
+    "golden_prompts": [
+      "Analyze claim MP-0001",
+      "List three dental claims",
+      "Project severity for medical claims",
+      "Explain why CLM-001 needs review"
+    ]
   },
   "telemetry": {
     "agent365_visibility": true,
     "audit_log_enabled": true
-  },
-  "version": "1.0.0"
+  }
 }

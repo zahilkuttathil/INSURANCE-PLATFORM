@@ -1,44 +1,25 @@
-# Agent Integration (Copilot Studio + Foundry)
+# Agent Registration
 
-This directory holds declarative manifests describing the Insurance FSI
-Platform to AI agent runtimes. The platform itself is exposed via the MCP
-server in `../mcp/`.
+Manifests in this directory register all 8 MCP tools: `analyze`, `payment`, `projection`, `search`, `list`, `extract`, `explain`, and `fraud_score`.
 
-## Manifests
+## Environment values
 
-| File | Target | Purpose |
-| ---- | ------ | ------- |
-| `copilot_manifest.json` | Microsoft Copilot Studio | Registers platform capabilities (MCP resources/tools) as a Copilot plugin |
-| `foundry_manifest.json` | Azure AI Foundry | Defines a Foundry agent that delegates to the MCP server |
+Set `FSI_MCP_BASE_URL`, `AZURE_TENANT_ID`, `FSI_MCP_AGENT_JWT`, OAuth client ID/secret, and optional `FSI_AGENT_ICON_URL`.
 
-## Register with Copilot Studio
+## Copilot Studio
 
-1. Sign in to https://copilotstudio.microsoft.com.
-2. Create a new **Copilot** ▸ **Plugins** ▸ **Custom connector**.
-3. Upload `copilot_manifest.json`.
-4. Configure OAuth client credentials (`scopes` listed in the manifest).
-5. Smoke test: ask Copilot "Discover available insurance tools" — it should
-   list `claims`, `policies`, `glossary`, `sandbox`, `applications`.
+1. Import `copilot_manifest.json` as a plugin/custom connector.
+2. Configure OAuth authorization-code flow and requested scopes.
+3. Confirm prompts are enabled for payment/approval/projection.
 
-_(Screenshot placeholder: `docs/screenshots/copilot-studio-register.png`)_
+## Azure AI Foundry
 
-## Register with Foundry
+1. Create/import an agent from `foundry_manifest.json`.
+2. Store `FSI_MCP_AGENT_JWT` as a project secret.
+3. Use GPT-4o for analysis and GPT-3.5 for list/search routing.
 
-1. Open https://ai.azure.com ▸ select your project.
-2. **Agents** ▸ **New agent** ▸ **Import from JSON**.
-3. Upload `foundry_manifest.json`.
-4. Set the `FSI_MCP_AGENT_JWT` secret (signed token for the MCP server).
-5. Run a smoke prompt: "List 3 pending dental claims."
+## Microsoft 365 Copilot
 
-_(Screenshot placeholder: `docs/screenshots/foundry-agent-register.png`)_
-
-## Security
-
-All MCP calls flow through `@agent_only` (see `mcp/security.py`). Both
-manifests reference the same MCP endpoint and use bearer-token auth.
-
-## See also
-
-- `docs/MCP_AND_AGENT_SECURITY_REFERENCE.md`
-- `docs/AGENT365_VISIBILITY.md`
-- `docs/VOICE_AGENT_STRATEGY.md`
+1. Package `m365_manifest.json` with `copilot_manifest.json`.
+2. Upload through Teams Toolkit or the M365 admin center.
+3. Validate OAuth consent and run: “Analyze claim MP-0001.”

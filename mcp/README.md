@@ -1,54 +1,29 @@
 # MCP Server — Insurance Domain FSI Platform
 
-Model Context Protocol server exposing platform capabilities (claims, policies,
-glossary, sandbox, applications) to AI agents (Copilot Studio, Foundry, M365).
+All routes except `/mcp/health` are protected by `@agent_only`. Tools use in-process domain imports, not HTTP.
 
-## Endpoints
+## Tools
 
-| Method | Path | Description |
-| ------ | ---- | ----------- |
-| POST | `/mcp/call` | Invoke a tool on a resource |
-| POST | `/mcp/discover` | List all resources, tools, and schemas |
-| GET | `/mcp/resources/{resource}` | Resource schema |
-| GET | `/mcp/tools/{resource}` | Tools for a resource |
-| GET | `/mcp/health` | Liveness probe (open) |
+- `claims/analyze` — run `RulesEngine` and return decision plus rule citations.
+- `claims/payment` — calculate deductible, coinsurance, OOP max, and create a payment UUID.
+- `sandbox/projection` — Monte Carlo severity/IBNR/stress projection.
+- `policies/search`, `glossary/search` — TF-IDF-ish keyword search.
+- `claims/list`, `policies/list`, `applications/list` — fixture-backed filters and pagination.
+- `claims/extract` — structured extraction from document text (mocked for Phase 2).
+- `claims/explain` — natural-language decision explanation.
+- `claims/fraud_score` — fraud indicators and 0–1 score.
 
-All routes (except `/health`) are gated by `@agent_only`.
+## Example
 
-## Resources & Tools
-
-- **claims** — `analyze`, `payment` *(agent-only)*, `list`
-- **policies** — `search`, `list`
-- **glossary** — `search`
-- **sandbox** — `projection` *(agent-only)*
-- **applications** — `list`
-
-## Envelope
-
-```json
-POST /mcp/call
-{"resource":"claims","tool":"analyze","arguments":{"claim_id":"CLM-1","domain":"dental"}}
+```powershell
+curl -H "X-Agent-ID: dev" -H "X-Agent-Type: copilot" -H "Content-Type: application/json" `
+  -d '{"resource":"claims","tool":"analyze","arguments":{"claim_id":"MP-0001","domain":"medical_professional"}}' `
+  http://localhost:8000/mcp/call
 ```
 
-Response:
-
-```json
-{"status":"ok","resource":"claims","tool":"analyze","result":{...}}
-```
-
-## Auth
-
-Provide one of:
-
-- `Authorization: Bearer <jwt>` — verified against `MCP_JWT_PUBLIC_KEY`
-- `X-Agent-ID: <id>` + `X-Agent-Type: copilot|foundry|...`
-- `X-MCP-Client: <client>`
-
-Env vars: `MCP_JWT_PUBLIC_KEY`, `MCP_JWT_AUDIENCE`, `MCP_JWT_ISSUER`,
-`MCP_JWT_ALGORITHM`, `MCP_ALLOW_UNVERIFIED`.
-
-## Tests
+## Validate
 
 ```powershell
 pytest mcp/tests -q
+python -m compileall mcp
 ```
