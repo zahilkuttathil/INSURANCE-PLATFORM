@@ -1,0 +1,32 @@
+{
+  "name": "insurance-fsi-agent",
+  "display_name": "Insurance FSI Agent",
+  "description": "Foundry agent for the Insurance Domain FSI Platform. Routes user intent across claims, policies, glossary, ACA sandbox, and underwriting via MCP.",
+  "model": {
+    "provider": "azure_openai",
+    "deployment": "gpt-4o",
+    "temperature": 0.2
+  },
+  "system_prompt": "You are the Insurance FSI Platform agent. Use the MCP tools to answer questions about claims, policies, glossary terms, actuarial projections, and underwriting applications. Always cite the resource and tool you used. Never invoke `payment` or `projection` without explicit user confirmation.",
+  "tools": [
+    {
+      "type": "mcp",
+      "endpoint": "https://api.insurance-fsi.example.com/mcp",
+      "discover_path": "/discover",
+      "authentication": {
+        "type": "bearer",
+        "secret_ref": "FSI_MCP_AGENT_JWT"
+      }
+    }
+  ],
+  "guardrails": {
+    "require_confirmation_for": ["claims.payment", "sandbox.projection"],
+    "max_tool_calls_per_turn": 6,
+    "rate_limit_per_minute": 60
+  },
+  "telemetry": {
+    "agent365_visibility": true,
+    "audit_log_enabled": true
+  },
+  "version": "1.0.0"
+}
