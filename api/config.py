@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     app_debug: bool = Field(default=False, alias="APP_DEBUG")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     api_title: str = "Insurance Domain FSI Platform API"
-    api_version: str = "2.0.0-phase1"
+    api_version: str = "2.0.0-phase2"
 
     # Server
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")

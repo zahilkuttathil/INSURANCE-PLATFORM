@@ -19,6 +19,7 @@ class UnderwritingAnalyzeRequest(BaseModel):
 
 class UnderwritingDecisionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    application_id: Optional[uuid.UUID] = None
     decision: str = Field(..., pattern="^(approve|decline|refer|postpone)$")
     risk_class: Optional[str] = None
     risk_score: Optional[Decimal] = None

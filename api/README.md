@@ -1,110 +1,65 @@
 # Insurance FSI Platform — FastAPI Backend
 
-Phase 1 scaffold for the Insurance Domain FSI Platform v2.0 backend.
+Phase 2 implements the Core Backend for Insurance Domain FSI Platform v2.0.
 
 ## What's in this directory
 
 | Path | Purpose |
 |------|---------|
-| `main.py` | FastAPI app factory, middleware wiring, router mount points |
-| `config.py` | Pydantic-Settings configuration (env-driven) |
-| `database/` | Async SQLAlchemy 2.0 engine, session, Alembic migrations |
-| `models/` | ORM models (12 core tables with mixins for UUID PK + timestamps) |
-| `schemas/` | Pydantic v2 request / response models |
-| `routes/` | Routers for claims, policies, underwriting, payments, reference data, health |
-| `middleware/` | Auth, structured request logging, exception handlers |
-| `security/` | `JWT` issue/verify, `AgentType` enum, `@agent_only` decorator |
-| `tests/` | pytest suite (health, JWT, `@agent_only`, route stubs) |
+| `main.py` | FastAPI app factory, middleware, router mount points, rule registration |
+| `database/` | Async SQLAlchemy engine, Alembic migration, seed script/data |
+| `models/` | 12 ORM models with UUID PKs and portable JSON/GUID types |
+| `schemas/` | Pydantic v2 request/response models |
+| `routes/` | Claims, policies, underwriting, mortgage, payments, reference data, health |
+| `orchestrator/` | 8-step claim intake/adjudication pipeline |
+| `services/rules_runner.py` | Adapter over `domain.rules.engine.RulesEngine` |
+| `security/` | JWT verification and hardened `@agent_only` decorator |
+| `tests/` | Phase 2 endpoint, auth, orchestrator, and rules tests |
 
-> The `api/mcp/` subdirectory belongs to the **AI / Agent squad** and is left
-> untouched. `main.py` reserves the `/mcp` mount point with a `TODO` marker.
+## Endpoint coverage
+
+The app exposes 55+ OpenAPI operations across claims, policies, underwriting,
+mortgage underwriting, payments, reference data, and system health. All formerly
+stubbed routes now return concrete non-501 responses for valid input.
+
+## Claims orchestrator
+
+`ClaimOrchestrator.process()` performs: dedup hash, in-process test lock,
+submission-type detection, document text pass-through, keyword domain
+classification, claim/document persistence, confidence routing, rules execution,
+and payment creation for approved decisions. See `api/ARCHITECTURE.md`.
+
+## Database setup and seed
+
+```powershell
+alembic -c api/alembic.ini upgrade head
+python -m api.database.seed
+```
+
+The seed script creates 10 customers, 20 policies, 50 claims, sample reference
+codes, and active business-rule rows.
 
 ## Local development
 
 ```powershell
-# 1. Create a venv (name is gitignored)
-python -m venv .venv-backend
-.\.venv-backend\Scripts\Activate.ps1
-
-# 2. Install runtime + dev dependencies
-pip install -r api/requirements.txt -r api/requirements-dev.txt
-
-# 3. Configure environment (defaults to in-memory SQLite if unset)
-Copy-Item api/.env.example api/.env
-
-# 4. Apply migrations (after generating one, see below)
-alembic -c api/alembic.ini upgrade head
-
-# 5. Run the API
+python -m venv .venv-p2
+.\.venv-p2\Scripts\Activate.ps1
+pip install -r api\requirements.txt -r api\requirements-dev.txt jsonschema httpx
 uvicorn api.main:app --reload --port 8000
 ```
-
-Open <http://localhost:8000/docs> for Swagger UI.
 
 ## Running tests
 
 ```powershell
-pytest api/tests -q
+pytest api\tests tests\integration -q
+python -m compileall api
 ```
 
-The test suite uses SQLite in-memory and a deterministic `JWT_SECRET`
-configured in `api/tests/conftest.py`. No external services are required.
+Tests run against SQLite in-memory with deterministic JWT settings from
+`api/tests/conftest.py`; no external services are required.
 
-## Database migrations (Alembic)
+## Authentication
 
-Alembic is initialized at `api/database/migrations/` with `alembic.ini` at
-`api/alembic.ini`. The environment reads `DATABASE_URL` from application
-`Settings`. To generate the initial migration once you have a live database:
-
-```powershell
-alembic -c api/alembic.ini revision --autogenerate -m "initial schema"
-alembic -c api/alembic.ini upgrade head
-```
-
-If you want the schema without writing a migration (e.g. for tests),
-`Base.metadata.create_all(engine.sync_engine)` against the configured engine
-will reflect all 12 declarative models registered through `api/models/__init__.py`.
-
-## Authentication & agent identity
-
-The `@agent_only` decorator (`api/security/agent_only.py`) is adapted from
-`docs/MCP_AND_AGENT_SECURITY_REFERENCE.md`. It supports three identification
-mechanisms in order of precedence:
-
-1. `Authorization: Bearer <signed JWT>` — production path. Tokens are verified
-   against `JWT_SECRET` / `JWT_ISSUER` / `JWT_AUDIENCE` from `config.py`.
-2. `X-Agent-ID` + `X-Agent-Type` — for pre-registered agents on internal
-   networks.
-3. `X-MCP-Client` — MCP protocol indicator (default agent type: `copilot`).
-
-```python
-from api.security import agent_only, AgentType
-
-@router.post("/api/claims/{claim_id}/payment")
-@agent_only(
-    agent_types=[AgentType.COPILOT, AgentType.FOUNDRY],
-    require_scopes=["payment:initiate"],
-)
-async def initiate_payment(request: Request, claim_id: UUID): ...
-```
-
-A `require_agent(...)` dependency factory is also available for dependency-style
-usage.
-
-## Configuration
-
-All settings are read from environment variables via `api/config.py`. See
-`api/.env.example` for the full list. **Never** commit a real `.env`.
-
-## Phase 1 deliverable status
-
-- [x] FastAPI 0.115+ project scaffold
-- [x] Async SQLAlchemy 2.0 + Pydantic v2
-- [x] 12 ORM models (covers all model classes required by the prompt;
-      ready to expand to 39+ in Phase 2)
-- [x] Alembic initialized (env.py, script.py.mako, versions/)
-- [x] 40+ router stubs across 6 domains (501 with structured error body)
-- [x] JWT issue/verify + `@agent_only` decorator + `AgentType` enum
-- [x] Structured logging + correlation ID middleware
-- [x] Multi-stage Dockerfile, non-root user, port 80
-- [x] pytest suite with ≥ 5 tests (see `api/tests/`)
+Agent-only write operations use verified JWTs with issuer/audience checks. Claims
+approve/deny require `claims:write`; payment create/confirm/reverse require
+`payment:initiate`. `/api/whoami` returns the authenticated agent identity.

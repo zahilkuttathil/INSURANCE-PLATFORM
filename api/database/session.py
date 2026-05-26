@@ -3,13 +3,8 @@
 from __future__ import annotations
 
 from typing import AsyncIterator, Optional
-
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
 
 from api.config import Settings, get_settings
 
@@ -23,34 +18,31 @@ def get_engine(settings: Optional[Settings] = None) -> AsyncEngine:
     if _engine is None:
         settings = settings or get_settings()
         connect_args: dict[str, object] = {}
+        engine_kwargs: dict[str, object] = {}
         if settings.is_sqlite:
             connect_args["check_same_thread"] = False
+            if ":memory:" in settings.database_url:
+                engine_kwargs["poolclass"] = StaticPool
         _engine = create_async_engine(
             settings.database_url,
             echo=settings.database_echo,
             future=True,
             connect_args=connect_args,
+            **engine_kwargs,
         )
     return _engine
 
 
-def get_sessionmaker(
-    settings: Optional[Settings] = None,
-) -> async_sessionmaker[AsyncSession]:
+def get_sessionmaker(settings: Optional[Settings] = None) -> async_sessionmaker[AsyncSession]:
     """Return the process-wide async session factory."""
     global _sessionmaker
     if _sessionmaker is None:
         _sessionmaker = async_sessionmaker(
-            bind=get_engine(settings),
-            expire_on_commit=False,
-            autoflush=False,
-            autocommit=False,
+            bind=get_engine(settings), expire_on_commit=False, autoflush=False, autocommit=False
         )
     return _sessionmaker
 
-
 SessionLocal = get_sessionmaker
-
 
 async def get_session() -> AsyncIterator[AsyncSession]:
     """FastAPI dependency yielding a transactional session."""
@@ -61,7 +53,6 @@ async def get_session() -> AsyncIterator[AsyncSession]:
         except Exception:
             await session.rollback()
             raise
-
 
 async def reset_engine() -> None:
     """Reset module-level engine + sessionmaker. Used by tests."""
