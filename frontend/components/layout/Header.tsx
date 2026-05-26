@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -47,9 +48,13 @@ export function Header({ onMenuClick }: HeaderProps) {
           </svg>
         </button>
         <Link href="/" className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="inline-block h-6 w-6 rounded bg-brand-600"
+          <Image
+            src="/msft-logo.png"
+            alt="FSI Insurance"
+            width={24}
+            height={24}
+            priority
+            className="h-6 w-6 rounded"
           />
           <span className="text-sm sm:text-base md:text-lg font-semibold text-slate-900">
             FSI Insurance

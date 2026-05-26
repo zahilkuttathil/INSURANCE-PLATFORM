@@ -8,6 +8,14 @@ export const metadata: Metadata = {
     'Mobile-first insurance workbench for underwriting and claims across Life, Health, Auto, P&C and Mortgage.',
   manifest: '/manifest.json',
   applicationName: 'FSI Insurance',
+  icons: {
+    icon: [
+      { url: '/msft-logo.png', type: 'image/png' },
+      { url: '/icon.png', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', type: 'image/png' }],
+    shortcut: '/msft-logo.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
