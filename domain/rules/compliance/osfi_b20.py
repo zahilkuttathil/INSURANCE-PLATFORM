@@ -37,7 +37,10 @@ def _payment(principal: Decimal, annual_rate_pct: Decimal, amort_years: int) -> 
 
 
 class OSFIB20Rule(Rule):
-    """Apply GDS/TDS/LTV/MQR limits to a `MortgageApplication`."""
+    """Apply GDS/TDS/LTV/MQR limits to a `MortgageApplication`.
+
+    Source: OSFI Guideline B-20 Residential Mortgage Underwriting Practices and Procedures.
+    """
 
     rule_id = "OSFI-B20-001"
     category = RuleCategory.COMPLIANCE

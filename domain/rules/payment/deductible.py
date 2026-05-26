@@ -13,6 +13,11 @@ from ..base import Decision, Rule, RuleCategory, RuleResult
 
 
 class DeductibleRule(Rule):
+    """Apply billed/allowed amounts to the member annual deductible.
+
+    Source: Plan Summary of Benefits deductible provisions.
+    """
+
     rule_id = "PAY-DED-001"
     category = RuleCategory.PAYMENT
     priority = 50

@@ -1,0 +1,6 @@
+{
+  "scenario": "osfi_b20_borderline",
+  "tds_pct": 38.9,
+  "expected": "allow",
+  "synthetic": true
+}

@@ -1,0 +1,16 @@
+{
+  "scenario": "prior_auth",
+  "service_lines": [
+    {
+      "code": "70553",
+      "service_date": "2025-01-01",
+      "billed_amount": {
+        "amount": "1000",
+        "currency": "CAD"
+      }
+    }
+  ],
+  "prior_authorization_number": "PA123",
+  "expected": "allow",
+  "synthetic": true
+}

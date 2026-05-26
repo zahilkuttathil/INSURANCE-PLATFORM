@@ -1,0 +1,6 @@
+{
+  "scenario": "fraud_flag",
+  "indicator": "duplicate_provider",
+  "claim_id": "FRAUD-4",
+  "synthetic": true
+}

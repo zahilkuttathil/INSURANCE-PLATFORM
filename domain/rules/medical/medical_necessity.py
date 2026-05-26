@@ -12,7 +12,10 @@ from ..base import Decision, Rule, RuleCategory, RuleResult
 
 
 class MedicalNecessityRule(Rule):
-    """Flag service lines that lack any supporting diagnosis pointer."""
+    """Flag service lines that lack any supporting diagnosis pointer.
+
+    Source: CMS National Coverage Determinations and payer medical-necessity policies.
+    """
 
     rule_id = "MED-NEC-001"
     category = RuleCategory.MEDICAL_NECESSITY

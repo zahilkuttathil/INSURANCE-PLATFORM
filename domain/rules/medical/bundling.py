@@ -20,6 +20,11 @@ _SAMPLE_EDITS: Set[Tuple[str, str]] = {
 
 
 class NCCIBundlingRule(Rule):
+    """Flag CMS NCCI procedure-to-procedure edit pairs without an override modifier.
+
+    Source: CMS National Correct Coding Initiative PTP edit tables.
+    """
+
     rule_id = "MED-NCCI-001"
     category = RuleCategory.BUNDLING
     priority = 25

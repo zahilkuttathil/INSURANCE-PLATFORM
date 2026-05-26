@@ -1,0 +1,7 @@
+{
+  "scenario": "contestability",
+  "days_since_issue": 100,
+  "manner": "suicide",
+  "expected": "deny",
+  "synthetic": true
+}
