@@ -33,7 +33,7 @@ Contains:
 - ✅ Accessibility requirements (WCAG 2.1)
 - ✅ Performance optimization targets
 - ✅ Testing checklist for all devices
-- ✅ Example: Complete responsive claim workbench
+- ✅ Example: Complete responsive claim LOB
 
 **Use for:** Reference while building UI components
 

@@ -1,7 +1,7 @@
 {
   "name": "FSI Insurance Platform",
   "short_name": "FSI Insurance",
-  "description": "Mobile-first insurance workbench for underwriting and claims.",
+  "description": "Mobile-first insurance LOB for underwriting and claims.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",

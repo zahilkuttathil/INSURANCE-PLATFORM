@@ -42,7 +42,7 @@
 
 **Visual:**
 - Show architecture diagram (claim flow → AI agents → rules → decision → payment)
-- Highlight "5 workbench personas" (Claims, Underwriting, Adjudication, Payment, Executive)
+- Highlight "5 LOB personas" (Claims, Underwriting, Adjudication, Payment, Executive)
 
 ---
 
@@ -60,8 +60,8 @@ New claim arrives: CMS-1500 form (patient, provider, charges)
 
 #### Steps:
 
-1. **Claims Workbench** (60 sec)
-   - Open `/lh-claims` workbench
+1. **Claims LOB** (60 sec)
+   - Open `/lh-claims` LOB
    - Show "Inbox" (150 pending claims, sorted by confidence)
    - Hover over a "High Confidence" claim → show confidence score (0.87)
    - Point: "Green = auto-approved. Red = human review. Yellow = partial."
@@ -138,7 +138,7 @@ Scenario: Claims manager asks:
 #### Steps:
 
 1. **Open Chat Panel** (30 sec)
-   - Show chat drawer at bottom-right of workbench
+   - Show chat drawer at bottom-right of LOB
    - Label: "💬 Ask About This Claim" (or global chat)
 
 2. **Copilot Query Example** (120 sec)
@@ -537,7 +537,7 @@ Total time: < 1 hour
 
 ### Scenario D: "Copilot in Action" (15 min)
 
-**Setup:** Copilot chat integrated in workbench
+**Setup:** Copilot chat integrated in LOB
 **Actions:**
 1. Ask: "Show me all claims from Dr. Smith"
 2. Copilot queries via MCP → Returns 45 claims
@@ -587,7 +587,7 @@ Total time: < 1 hour
 | **Agent-Only Security** | ✅ (@decorator) | ❌ | ✅ (Manual) |
 | **Policy RAG** | ✅ (pgvector) | ✅ (Pinecone) | ✅ (Pinecone) |
 | **Documentation Tiers** | ✅ (4-tier) | ⚠️ (2-tier) | ✅ (3-tier) |
-| **Multi-Persona Workbench** | ✅ (5 personas) | ✅ (2 personas) | ✅ (4 personas) |
+| **Multi-Persona LOB** | ✅ (5 personas) | ✅ (2 personas) | ✅ (4 personas) |
 | **Compliance Audit Trail** | ✅ (Full) | ✅ (Full) | ✅ (Full) |
 | **Speed-to-Decision** | **16 hrs avg** | 24 hrs | 18 hrs |
 | **Cost/Claim** | **$18** | $35 | $22 |
@@ -672,7 +672,7 @@ Total time: < 1 hour
 ## RECORDING & CONTENT LIBRARY
 
 Recommended pre-recorded 5-10 min clips:
-1. "Tour the Claims Workbench" (UI overview)
+1. "Tour the Claims LOB" (UI overview)
 2. "AI Extraction in Action" (real claim, extraction + decision)
 3. "Copilot Integration Demo" (MCP tools, chat queries)
 4. "Actuarial Projections" (IBNR, stress testing live dashboard)

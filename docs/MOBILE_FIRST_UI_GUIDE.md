@@ -8,7 +8,7 @@
 
 ## EXECUTIVE SUMMARY
 
-The Insurance FSI Platform must work **flawlessly on mobile devices** (phones & tablets) with a smart app experience. This guide ensures responsive, touch-friendly design across all workbenches.
+The Insurance FSI Platform must work **flawlessly on mobile devices** (phones & tablets) with a smart app experience. This guide ensures responsive, touch-friendly design across all LOBs.
 
 ### Key Principles
 ✅ **Mobile-First:** Design for small screens first, enhance for desktop  
@@ -484,7 +484,7 @@ export function SwipeableClaims({ claims, currentIndex, setCurrentIndex }) {
 
 ### Bundle Size Targets
 - **Core UI:** < 150KB
-- **Claims workbench:** < 300KB
+- **Claims LOB:** < 300KB
 - **Full app (lazy-loaded):** < 1MB
 - **Load time (3G):** < 3 seconds
 
@@ -730,14 +730,14 @@ export function ClaimsList() {
 
 ---
 
-## EXAMPLE: FULLY RESPONSIVE CLAIM WORKBENCH
+## EXAMPLE: FULLY RESPONSIVE CLAIM LOB
 
 ```jsx
 // pages/lh-claims/index.tsx
 import { useState } from 'react';
 import { useMediaQuery } from '@react-hookz/web';
 
-export default function ClaimsWorkbench() {
+export default function ClaimsLOB() {
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [tab, setTab] = useState('inbox');
   const isMobile = useMediaQuery('(max-width: 640px)');

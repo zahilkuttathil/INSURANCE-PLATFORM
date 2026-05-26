@@ -5,7 +5,7 @@ import { MainLayout } from '@/components/layout/MainLayout';
 export const metadata: Metadata = {
   title: 'FSI Insurance Platform',
   description:
-    'Mobile-first insurance workbench for underwriting and claims across Life, Health, Auto, P&C and Mortgage.',
+    'Mobile-first insurance LOB for underwriting and claims across Life, Health, Auto, P&C and Mortgage.',
   manifest: '/manifest.json',
   applicationName: 'FSI Insurance',
   icons: {

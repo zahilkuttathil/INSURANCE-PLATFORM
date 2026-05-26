@@ -2,7 +2,7 @@
 
 > **Single-source-of-truth Low Level Design** for the Insurance Claims & Underwriting platform.
 >
-> **v3 Revision** — Consolidates v2 (Payments flow) and adds: five-persona workbench architecture, Voice Agent (Azure OpenAI Realtime), Property & Casualty claims, Automotive claims multimodal module, Mortgage underwriting (OSFI B-20), RAG-augmented Ask IQ chat, Azure AI Foundry agent backends, Agent365 / M365 Copilot integration, expanded 13-domain rules engine, reference-code validation, Content Understanding 8-analyzer suite, glossary & prompt catalog, comprehensive Bicep infrastructure (4 Container Apps, 2 Logic Apps), and full database schema (39+ PostgreSQL tables, Cosmos DB, pgvector).
+> **v3 Revision** — Consolidates v2 (Payments flow) and adds: five-persona LOB architecture, Voice Agent (Azure OpenAI Realtime), Property & Casualty claims, Automotive claims multimodal module, Mortgage underwriting (OSFI B-20), RAG-augmented Ask IQ chat, Azure AI Foundry agent backends, Agent365 / M365 Copilot integration, expanded 13-domain rules engine, reference-code validation, Content Understanding 8-analyzer suite, glossary & prompt catalog, comprehensive Bicep infrastructure (4 Container Apps, 2 Logic Apps), and full database schema (39+ PostgreSQL tables, Cosmos DB, pgvector).
 
 ---
 
@@ -10,7 +10,7 @@
 
 1. [Objective (Platform Scope)](#1-objective-platform-scope)
 2. [Architecture Overview](#2-architecture-overview)
-3. [Persona Workbenches](#3-persona-workbenches)
+3. [Persona LOBs](#3-persona-LOBs)
 4. [User Interface](#4-user-interface)
 5. [Voice Agent](#5-voice-agent)
 6. [Storage Layout](#6-storage-layout)
@@ -42,7 +42,7 @@
 
 ## 1. Objective (Platform Scope)
 
-The platform is a multi-persona, agentic insurance workbench that handles:
+The platform is a multi-persona, agentic insurance LOB that handles:
 
 | Capability | Status |
 |-----------|--------|
@@ -116,9 +116,9 @@ After a claim reaches an **Approved** outcome (auto-approved or human-approved),
 
 ---
 
-## 3. Persona Workbenches
+## 3. Persona LOBs
 
-The platform provides 5 distinct persona-based workbenches, each with its own: policies, RAG index, glossary terms, CU analyzers, and chat context.
+The platform provides 5 distinct persona-based LOBs, each with its own: policies, RAG index, glossary terms, CU analyzers, and chat context.
 
 | Persona ID | Display Name | Color | Claim Domains |
 |-----------|-------------|-------|---------------|
@@ -148,7 +148,7 @@ Each persona has a dedicated:
 
 | Path | Component | Purpose |
 |------|----------|---------|
-| `/` | Landing | Default persona workbench (underwriting) |
+| `/` | Landing | Default persona LOB (underwriting) |
 | `/claims` | AutomotiveClaimsOverview | Automotive claims with multimodal evidence |
 | `/lh-claims` | LifeHealthClaimsOverview | L&H claims: queue sidebar, detail panel, human review |
 | `/property-claims` | PropertyCasualtyClaimsOverview | Property & casualty claims processing |

@@ -64,7 +64,7 @@
 | `text-embedding-3-small` | text-embedding-3-small | GlobalStandard | 500K |
 | `text-embedding-3-large` | text-embedding-3-large | GlobalStandard | 115K |
 
-### Personas (5 Workbenches)
+### Personas (5 LOBs)
 
 | Persona ID | Display Name | Color | Icon |
 |------------|-------------|-------|------|
@@ -525,10 +525,10 @@ Azure Functions v2 programming model, deployed as Container App (not traditional
 
 | Path | Page Component | Purpose |
 |------|---------------|---------|
-| `/` | `page.tsx` | Landing / default persona workbench |
-| `/claims` | `claims/page.tsx` | Automotive Claims workbench |
-| `/lh-claims` | `lh-claims/page.tsx` | Life & Health Claims workbench |
-| `/property-claims` | `property-claims/page.tsx` | Property & Casualty Claims workbench |
+| `/` | `page.tsx` | Landing / default persona LOB |
+| `/claims` | `claims/page.tsx` | Automotive Claims LOB |
+| `/lh-claims` | `lh-claims/page.tsx` | Life & Health Claims LOB |
+| `/property-claims` | `property-claims/page.tsx` | Property & Casualty Claims LOB |
 | `/admin` | `admin/page.tsx` | Admin panel |
 | `/[...slug]` | Catch-all | Dynamic routing |
 
@@ -538,7 +538,7 @@ Azure Functions v2 programming model, deployed as Container App (not traditional
 AutomotiveClaimsOverview, ClaimDetailPanel, ClaimsQueueSidebar, ClaimsSummary, DamageViewer, EligibilityPanel, EvidenceGallery, LifeHealthClaimsOverview, MedicalRecordsPanel, PDFViewer, PolicySearchResults, PropertyCasualtyClaimsOverview, PropertyClaimDetailPanel, PropertyClaimsQueueSidebar, VideoTimeline, plus modal components
 
 **Mortgage Components (8):**
-CalculationsPanel, DataWorksheet, DecisionFooter, EvidencePanel, MortgageWorkbench, PolicyChecksPanel, RiskPanel
+CalculationsPanel, DataWorksheet, DecisionFooter, EvidencePanel, MortgageLOB, PolicyChecksPanel, RiskPanel
 
 **Other Component Groups:**
 - `chat/` — Ask IQ chat interface

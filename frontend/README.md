@@ -1,7 +1,7 @@
 # FSI Insurance — Frontend
 
 Next.js 14 (App Router) + TypeScript + Tailwind CSS. Mobile-first responsive
-workbench shell delivered by the Frontend & Mobile UI Squad for Phase 1.
+LOB shell delivered by the Frontend & Mobile UI Squad for Phase 1.
 
 ## Quick start
 
@@ -23,7 +23,7 @@ frontend/
 │   ├── layout.tsx             Root layout, mounts <MainLayout>
 │   ├── page.tsx               Persona picker landing page
 │   ├── globals.css            Tailwind + 48px tap target base rules
-│   └── (workbenches)/         Route group for 5 personas
+│   └── (LOBs)/         Route group for 5 personas
 │       ├── life-health-underwriting/
 │       ├── life-health-claims/
 │       ├── automotive-claims/
@@ -32,7 +32,7 @@ frontend/
 ├── components/
 │   ├── layout/                Header, Sidebar, BottomNav, MobileDrawer, MainLayout
 │   ├── ui/                    Button, Input, Card, Modal, Table, Tabs, Badge, Skeleton, Avatar, Toast
-│   └── workbench/             ClaimList, ClaimDetail, ChatPanel
+│   └── LOB/             ClaimList, ClaimDetail, ChatPanel
 ├── hooks/                     useMediaQuery, useBreakpoint, useSwipe, useLocalStorage
 ├── lib/                       api.ts, auth.ts, cn.ts, types/
 ├── public/                    manifest.json, service-worker.js, icons/

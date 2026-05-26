@@ -7,7 +7,7 @@
 
 ## 📋 EXECUTIVE OVERVIEW
 
-Build a **production-grade, multi-persona AI-powered Insurance Domain Platform** for the Financial Services Industry (FSI) on Microsoft Azure. The platform automates end-to-end claims intake, triage, adjudication, and payment across 5 workbench personas using:
+Build a **production-grade, multi-persona AI-powered Insurance Domain Platform** for the Financial Services Industry (FSI) on Microsoft Azure. The platform automates end-to-end claims intake, triage, adjudication, and payment across 5 LOB personas using:
 
 - ✅ Event-driven document processing
 - ✅ Deterministic rules engines  
@@ -110,7 +110,7 @@ Decision & Payment Processing
 | Service | Framework | Port | Purpose |
 |---------|-----------|------|---------|
 | `api` | FastAPI 0.115+ | 80 | Backend API (60+ endpoints) |
-| `frontend` | Next.js 14 | 3000 | Multi-persona workbench UI |
+| `frontend` | Next.js 14 | 3000 | Multi-persona LOB UI |
 | `claims-function` | Azure Functions v2 | 80 | HTTP triggers for Logic App |
 | `voice-agent` | FastAPI + WebSocket | 8080 | Real-time voice AI |
 
@@ -184,7 +184,7 @@ This enhanced prompt references **11 comprehensive supporting documents** create
    - Touch interactions & gestures
    - PWA offline capabilities
    - Accessibility (WCAG 2.1) checklist
-   - Complete responsive claim workbench example
+   - Complete responsive claim LOB example
    - Testing checklist for all devices
 
 6. **docs/MOBILE_IMPLEMENTATION_CHECKLIST.md** (11 KB)
@@ -469,7 +469,7 @@ Response:
 - **Deliverable:** Functional API with 60+ endpoints, fully tested
 
 ### Phase 3: Frontend & Mobile (Weeks 4-6)
-- [ ] Multi-persona workbenches (5 persona UIs)
+- [ ] Multi-persona LOBs (5 persona UIs)
 - [ ] Mobile-first responsive design (all devices)
 - [ ] Bottom navigation, gesture support
 - [ ] Copilot integration, chat UI

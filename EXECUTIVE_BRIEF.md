@@ -21,7 +21,7 @@
 ### Current State (v0.3.0)
 ```
 ✅ Claims processing automated (8 domains)
-✅ UI workbench for 5 personas
+✅ UI LOB for 5 personas
 ❌ No Copilot integration (custom APIs needed)
 ❌ No real-time actuarial intelligence
 ❌ Limited agent-based security
@@ -30,7 +30,7 @@
 ### Future State (v2.0)
 ```
 ✅ + Claims processing automated (8 domains)
-✅ + UI workbench for 5 personas
+✅ + UI LOB for 5 personas
 ✅ + Copilot integration (MCP native)          ← NEW
 ✅ + Real-time IBNR & stress testing           ← NEW
 ✅ + Enterprise-grade agent security           ← NEW

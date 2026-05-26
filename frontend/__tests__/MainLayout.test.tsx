@@ -9,7 +9,7 @@ describe('MainLayout', () => {
   it('renders the responsive shell: header, hidden-on-mobile sidebar (lg:flex), main, and mobile bottom nav (md:hidden)', () => {
     render(
       <MainLayout>
-        <div data-testid="content">Workbench</div>
+        <div data-testid="content">LOB</div>
       </MainLayout>,
     );
 

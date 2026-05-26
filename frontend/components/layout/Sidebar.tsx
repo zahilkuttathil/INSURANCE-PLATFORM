@@ -23,14 +23,14 @@ export function Sidebar({ variant = 'persistent', onNavigate }: SidebarProps) {
 
   return (
     <nav
-      aria-label="Workbench navigation"
+      aria-label="LOB navigation"
       className={cn(
         'flex h-full w-full flex-col',
         variant === 'drawer' ? 'p-3' : 'p-4',
       )}
     >
       <div className="mb-3 px-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Workbenches
+        LOBs
       </div>
       <ul className="flex-1 space-y-1 overflow-y-auto">
         {links.map((l) => {

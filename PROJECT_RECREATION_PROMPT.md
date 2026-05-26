@@ -9,7 +9,7 @@
 ## MASTER PROMPT — ENHANCED
 
 ```
-Build a production-grade, multi-persona AI-powered Insurance Domain Platform for the Financial Services Industry (FSI) on Microsoft Azure. The platform automates end-to-end claims intake, triage, adjudication, and payment across 5 workbench personas using event-driven document processing, deterministic rules engines, large language models, and retrieval-augmented generation (RAG).
+Build a production-grade, multi-persona AI-powered Insurance Domain Platform for the Financial Services Industry (FSI) on Microsoft Azure. The platform automates end-to-end claims intake, triage, adjudication, and payment across 5 LOB personas using event-driven document processing, deterministic rules engines, large language models, and retrieval-augmented generation (RAG).
 
 CRITICAL ENHANCEMENTS (v2.0):
 - Multi-layer documentation system (API docs, architecture runbooks, SOP playbooks)
@@ -78,7 +78,7 @@ Document uploaded to Azure Blob Storage (incomingdocuments/ or incomingpropertyd
 
 4 containerized services in Azure Container Apps:
 - `api` (FastAPI, port 80) — backend API, 60+ endpoints
-- `frontend` (Next.js 14, port 3000) — multi-persona workbench UI
+- `frontend` (Next.js 14, port 3000) — multi-persona LOB UI
 - `claims-function` (Azure Functions v2, port 80) — HTTP triggers for Logic App
 - `voice-agent` (FastAPI + WebSocket, port 8080) — real-time voice AI
 
@@ -115,7 +115,7 @@ Allow origins: http://localhost:3000, http://127.0.0.1:3000, $FRONTEND_URL
 - GET  /api/personas                 → list 5 personas
 - GET  /api/personas/{persona_id}    → persona config
 
-**Applications (Underwriting Workbench):**
+**Applications (Underwriting LOB):**
 - GET  /api/applications             → list, optional ?persona= filter
 - POST /api/applications             → create with multipart file upload
 - GET  /api/applications/{id}        → full metadata
@@ -190,7 +190,7 @@ Allow origins: http://localhost:3000, http://127.0.0.1:3000, $FRONTEND_URL
 **Package manager:** pnpm
 
 #### Pages (App Router):
-- `/`                   → default workbench (underwriting persona)
+- `/`                   → default LOB (underwriting persona)
 - `/lh-claims`          → L&H claims (sets persona in localStorage)
 - `/property-claims`    → P&C claims
 - `/auto-claims`        → Automotive claims
@@ -218,7 +218,7 @@ Allow origins: http://localhost:3000, http://127.0.0.1:3000, $FRONTEND_URL
 - GlossaryDropdown, GlossaryManager, PolicyReportModal, PolicySummaryPanel, RiskRatingPopover
 - ChatDrawer (slide-over RAG chat panel)
 
-**Underwriting workbench:**
+**Underwriting LOB:**
 - PatientHeader, PatientSummary, AllergiesPanel, FamilyHistoryPanel, LabResultsPanel
 - OccupationPanel, SubstanceUsePanel, ChronologicalOverview, BatchSummariesPanel
 - SourcePagesPanel, DocumentsPanel
@@ -235,7 +235,7 @@ Allow origins: http://localhost:3000, http://127.0.0.1:3000, $FRONTEND_URL
 All UI components MUST be responsive and work seamlessly across:
 - 📱 **Mobile phones** (320px - 480px) — Primary smart app interface
 - 📱 **Tablets** (481px - 768px) — Split-view layouts possible
-- 💻 **Desktop** (769px+) — Full multi-pane workbench
+- 💻 **Desktop** (769px+) — Full multi-pane LOB
 
 **Responsive Breakpoints (Tailwind CSS):**
 ```
@@ -480,7 +480,7 @@ export function ResponsiveClaimCard({ claim }) {
 - EligibilityPanel, MedicalRecordsPanel, PolicySearchResults
 
 **Mortgage (components/mortgage/):**
-- MortgageWorkbench, DataWorksheet, CalculationsPanel, PolicyChecksPanel
+- MortgageLOB, DataWorksheet, CalculationsPanel, PolicyChecksPanel
 - RiskPanel, DecisionFooter, EvidencePanel
 
 **Chat (components/chat/):** Chat interface with streaming support

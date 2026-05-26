@@ -1,6 +1,6 @@
-import { ClaimList } from '@/components/workbench/ClaimList';
-import { ClaimDetail } from '@/components/workbench/ClaimDetail';
-import { ChatPanel } from '@/components/workbench/ChatPanel';
+import { ClaimList } from '@/components/lob/ClaimList';
+import { ClaimDetail } from '@/components/lob/ClaimDetail';
+import { ChatPanel } from '@/components/lob/ChatPanel';
 
 export default function LifeHealthUnderwritingPage() {
   return (

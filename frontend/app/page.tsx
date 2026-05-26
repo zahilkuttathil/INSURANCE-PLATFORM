@@ -39,7 +39,7 @@ export default function HomePage() {
     >
       <header className="mb-4 sm:mb-6 md:mb-8">
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-slate-900">
-          Select a workbench
+          Select a LOB
         </h1>
         <p className="mt-2 text-sm sm:text-base text-slate-600">
           Choose the persona that matches the work you are doing today.
