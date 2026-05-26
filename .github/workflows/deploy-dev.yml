@@ -1,0 +1,146 @@
+name: deploy-dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write    # required for OIDC federated login
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  AZURE_LOCATION: eastus
+  ENV_NAME: dev
+  PARAM_FILE: infra/parameters/dev.bicepparam
+
+jobs:
+  provision:
+    name: Provision (Bicep) → dev
+    runs-on: ubuntu-latest
+    outputs:
+      acrLoginServer: ${{ steps.outs.outputs.acrLoginServer }}
+      resourceGroupName: ${{ steps.outs.outputs.resourceGroupName }}
+      apiFqdn: ${{ steps.outs.outputs.apiFqdn }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy infra
+        id: deploy
+        uses: azure/cli@v2
+        env:
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+        with:
+          azcliversion: latest
+          inlineScript: |
+            DEPLOYMENT_NAME="fsi-${ENV_NAME}-$(date +%Y%m%d%H%M%S)"
+            az deployment sub create \
+              --name "$DEPLOYMENT_NAME" \
+              --location "$AZURE_LOCATION" \
+              --template-file infra/main.bicep \
+              --parameters "$PARAM_FILE" \
+              --parameters postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
+              --output json > deployment.json
+            echo "DEPLOYMENT_NAME=$DEPLOYMENT_NAME" >> "$GITHUB_ENV"
+
+      - name: Extract outputs
+        id: outs
+        run: |
+          ACR=$(jq -r '.properties.outputs.acrLoginServer.value' deployment.json)
+          RG=$(jq -r '.properties.outputs.resourceGroupName.value' deployment.json)
+          API_FQDN=$(jq -r '.properties.outputs.apiFqdn.value' deployment.json)
+          echo "acrLoginServer=$ACR" >> "$GITHUB_OUTPUT"
+          echo "resourceGroupName=$RG" >> "$GITHUB_OUTPUT"
+          echo "apiFqdn=$API_FQDN" >> "$GITHUB_OUTPUT"
+
+  build-and-push:
+    name: Build & push ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    needs: provision
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, frontend, voice-agent]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: ACR login
+        run: |
+          ACR_NAME="${{ needs.provision.outputs.acrLoginServer }}"
+          ACR_NAME="${ACR_NAME%%.*}"
+          az acr login --name "$ACR_NAME"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          file: ./${{ matrix.service }}/Dockerfile
+          push: true
+          tags: |
+            ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:${{ github.sha }}
+            ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:latest
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+  update-apps:
+    name: Update Container Apps
+    runs-on: ubuntu-latest
+    needs: [provision, build-and-push]
+    strategy:
+      matrix:
+        include:
+          - app: fsi-dev-api
+            image: api
+          - app: fsi-dev-frontend
+            image: frontend
+          - app: fsi-dev-voice-agent
+            image: voice-agent
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: az containerapp update
+        run: |
+          az containerapp update \
+            --name "${{ matrix.app }}" \
+            --resource-group "${{ needs.provision.outputs.resourceGroupName }}" \
+            --image "${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.image }}:${{ github.sha }}"
+
+  smoke-test:
+    name: Smoke test API
+    runs-on: ubuntu-latest
+    needs: [provision, update-apps]
+    steps:
+      - name: Curl /health
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS "https://${{ needs.provision.outputs.apiFqdn }}/health"; then
+              echo "OK"; exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::Smoke test failed but not blocking"

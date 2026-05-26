@@ -1,0 +1,176 @@
+name: insurance-fsi
+
+# Local-dev stack for Insurance Domain FSI Platform v2.0.
+# Service ports are exposed on localhost; data is persisted in named volumes
+# under the `insurance-fsi_*` namespace.
+#
+# Bring up:    docker compose up -d
+# Logs:        docker compose logs -f api
+# Tear down:   docker compose down            (keeps volumes)
+#              docker compose down -v         (wipes volumes)
+
+networks:
+  fsi-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  cosmos-data:
+  azurite-data:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fsi-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fsiadmin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-fsi}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/init-sql:/docker-entrypoint-initdb.d:ro
+    networks: [fsi-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fsiadmin} -d ${POSTGRES_DB:-fsi}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  cosmos-emulator:
+    # Linux Cosmos DB emulator (preview). Provides SQL API on https://localhost:8081.
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:latest
+    container_name: fsi-cosmos
+    restart: unless-stopped
+    tty: true
+    mem_limit: 3g
+    cpu_count: 2
+    environment:
+      AZURE_COSMOS_EMULATOR_PARTITION_COUNT: "3"
+      AZURE_COSMOS_EMULATOR_ENABLE_DATA_PERSISTENCE: "true"
+      AZURE_COSMOS_EMULATOR_IP_ADDRESS_OVERRIDE: "127.0.0.1"
+    ports:
+      - "8081:8081"
+      - "10250-10255:10250-10255"
+    volumes:
+      - cosmos-data:/tmp/cosmos/appdata
+    networks: [fsi-net]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS https://localhost:8081/_explorer/emulator.pem || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  azurite:
+    # Blob + Queue + Table storage emulator.
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    container_name: fsi-azurite
+    restart: unless-stopped
+    command: >
+      azurite
+      --blobHost 0.0.0.0
+      --queueHost 0.0.0.0
+      --tableHost 0.0.0.0
+      --location /data
+      --skipApiVersionCheck
+    ports:
+      - "10000:10000" # blob
+      - "10001:10001" # queue
+      - "10002:10002" # table
+    volumes:
+      - azurite-data:/data
+    networks: [fsi-net]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 10000 && nc -z localhost 10001"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    image: fsi-api:dev
+    container_name: fsi-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      ENVIRONMENT: local
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-fsi}
+      POSTGRES_USER: ${POSTGRES_USER:-fsiadmin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev_change_me}
+      COSMOS_ENDPOINT: https://cosmos-emulator:8081
+      COSMOS_KEY: ${COSMOS_EMULATOR_KEY:-C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==}
+      AZURE_STORAGE_CONNECTION_STRING: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      azurite:
+        condition: service_healthy
+      cosmos-emulator:
+        condition: service_started
+    networks: [fsi-net]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: fsi-frontend:dev
+    container_name: fsi-frontend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_started
+    networks: [fsi-net]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  voice-agent:
+    build:
+      context: ./voice-agent
+      dockerfile: Dockerfile
+    image: fsi-voice-agent:dev
+    container_name: fsi-voice-agent
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      ENVIRONMENT: local
+      API_URL: http://api:8000
+    ports:
+      - "8001:8001"
+    depends_on:
+      api:
+        condition: service_started
+    networks: [fsi-net]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8001/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
