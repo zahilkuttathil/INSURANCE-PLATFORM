@@ -1,0 +1,13 @@
+{
+  "claim_id": "VM-0001",
+  "claim_type": "vision_medical",
+  "policy_number": "POL-600",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12", "sex": "F"},
+  "total_billed": {"amount": "180.00", "currency": "CAD"},
+  "rendering_provider": {"npi": "1234567893", "name": "EYE CLINIC", "in_network": true},
+  "last_exam_date": "2024-08-15",
+  "diagnosis_codes": ["E11.319"],
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-08-20", "billed_amount": {"amount": "180.00", "currency": "CAD"}, "cpt_code": "92250", "icd10_indication": "E11.319"}
+  ]
+}

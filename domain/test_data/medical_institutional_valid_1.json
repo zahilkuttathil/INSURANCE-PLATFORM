@@ -1,0 +1,15 @@
+{
+  "claim_id": "MI-0001",
+  "claim_type": "medical_institutional",
+  "policy_number": "POL-300",
+  "member": {"first_name": "MARY", "last_name": "ROE", "date_of_birth": "1965-02-18", "sex": "F"},
+  "total_billed": {"amount": "12500.00", "currency": "CAD"},
+  "billing_facility": {"npi": "1234567893", "name": "GENERAL HOSPITAL", "in_network": true},
+  "type_of_bill": "0111",
+  "drg_code": "470",
+  "icd10_pcs_codes": ["0SRC0J9"],
+  "diagnosis_codes": ["M17.11"],
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-02-10", "billed_amount": {"amount": "12500.00", "currency": "CAD"}, "revenue_code": "0450"}
+  ]
+}

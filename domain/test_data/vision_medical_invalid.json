@@ -1,0 +1,10 @@
+{
+  "claim_id": "VM-BAD",
+  "claim_type": "vision_medical",
+  "policy_number": "POL-X",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12"},
+  "total_billed": {"amount": "100.00", "currency": "CAD"},
+  "rendering_provider": {"npi": "1234567893", "name": "EYE CLINIC", "in_network": true},
+  "diagnosis_codes": [],
+  "service_lines": []
+}

@@ -1,0 +1,18 @@
+{
+  "claim_id": "LIFE-BAD",
+  "claim_type": "life",
+  "policy_number": "LIFE-X",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1950-01-01"},
+  "total_billed": {"amount": "100000.00", "currency": "CAD"},
+  "policy_issue_date": "2010-04-01",
+  "insured": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1950-01-01"},
+  "beneficiary": {"first_name": "JOHN", "last_name": "DOE", "date_of_birth": "1975-06-15"},
+  "death_benefit": {"amount": "100000.00", "currency": "CAD"},
+  "death_certificate": {
+    "certificate_number": "DC-X",
+    "issuing_jurisdiction": "ON",
+    "date_of_death": "2025-01-15",
+    "place_of_death": "TORONTO, ON",
+    "manner_of_death": "wizardry"
+  }
+}

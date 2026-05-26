@@ -1,0 +1,19 @@
+{
+  "claim_id": "REI-BAD",
+  "claim_type": "reimbursement",
+  "policy_number": "POL-X",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12"},
+  "total_billed": {"amount": "100.00", "currency": "CAD"},
+  "plan_currency": "CAD",
+  "receipts": [
+    {
+      "line_number": 1,
+      "service_date": "2025-06-20",
+      "billed_amount": {"amount": "100.00", "currency": "CAD"},
+      "vendor_name": "X",
+      "description": "X",
+      "incurred_date": "2025-06-20",
+      "fx_rate_to_plan": "-2"
+    }
+  ]
+}

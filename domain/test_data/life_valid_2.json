@@ -1,0 +1,18 @@
+{
+  "claim_id": "LIFE-0002",
+  "claim_type": "life",
+  "policy_number": "LIFE-200",
+  "member": {"first_name": "BOB", "last_name": "ROE", "date_of_birth": "1980-03-01"},
+  "total_billed": {"amount": "100000.00", "currency": "CAD"},
+  "policy_issue_date": "2024-08-01",
+  "insured": {"first_name": "BOB", "last_name": "ROE", "date_of_birth": "1980-03-01", "sex": "M"},
+  "beneficiary": {"first_name": "MARY", "last_name": "ROE", "date_of_birth": "1982-04-04", "sex": "F"},
+  "death_benefit": {"amount": "100000.00", "currency": "CAD"},
+  "death_certificate": {
+    "certificate_number": "DC-0002",
+    "issuing_jurisdiction": "BC",
+    "date_of_death": "2025-03-12",
+    "place_of_death": "VANCOUVER, BC",
+    "manner_of_death": "accident"
+  }
+}

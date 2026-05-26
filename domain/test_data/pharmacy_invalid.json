@@ -1,0 +1,19 @@
+{
+  "claim_id": "RX-BAD",
+  "claim_type": "pharmacy",
+  "policy_number": "POL-X",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12"},
+  "total_billed": {"amount": "10.00", "currency": "CAD"},
+  "pharmacy_ncpdp_id": "1234567",
+  "prescriber_npi": "1234567893",
+  "rx_number": "RX-BAD",
+  "service_line": {
+    "line_number": 1,
+    "service_date": "2025-08-01",
+    "billed_amount": {"amount": "10.00", "currency": "CAD"},
+    "ndc_code": "INVALID",
+    "drug_name": "BAD DRUG",
+    "days_supply": 30,
+    "quantity_dispensed": 30
+  }
+}

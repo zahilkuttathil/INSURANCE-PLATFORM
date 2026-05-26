@@ -1,0 +1,11 @@
+{
+  "claim_id": "VB-0002",
+  "claim_type": "vision_benefit",
+  "policy_number": "POL-701",
+  "member": {"first_name": "JOHN", "last_name": "DOE", "date_of_birth": "1972-11-30"},
+  "total_billed": {"amount": "120.00", "currency": "CAD"},
+  "rendering_provider": {"npi": "9876543213", "name": "OPTICAL SHOP", "in_network": true},
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-07-15", "billed_amount": {"amount": "120.00", "currency": "CAD"}, "item_type": "contact_lenses", "description": "DAILIES 90PK"}
+  ]
+}

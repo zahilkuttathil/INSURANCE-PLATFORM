@@ -1,0 +1,13 @@
+{
+  "claim_id": "MI-0002",
+  "claim_type": "medical_institutional",
+  "policy_number": "POL-301",
+  "member": {"first_name": "BOB", "last_name": "ROE", "date_of_birth": "1958-07-22", "sex": "M"},
+  "total_billed": {"amount": "850.00", "currency": "CAD"},
+  "billing_facility": {"npi": "9876543213", "name": "CITY ER", "in_network": true},
+  "type_of_bill": "0131",
+  "diagnosis_codes": ["S52.501A"],
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-05-20", "billed_amount": {"amount": "850.00", "currency": "CAD"}, "revenue_code": "0450"}
+  ]
+}

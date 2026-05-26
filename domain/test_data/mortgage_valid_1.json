@@ -1,0 +1,21 @@
+{
+  "application_id": "MTG-0001",
+  "applicant": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1985-04-04", "sex": "F"},
+  "employment_type": "full_time",
+  "income_documents": [
+    {"doc_type": "t4", "employer_name": "ACME INC", "annual_gross_income": {"amount": "120000", "currency": "CAD"}, "issued_date": "2025-02-28"},
+    {"doc_type": "paystub", "employer_name": "ACME INC", "annual_gross_income": {"amount": "120000", "currency": "CAD"}, "issued_date": "2025-09-15"}
+  ],
+  "annual_gross_income": {"amount": "120000", "currency": "CAD"},
+  "monthly_housing_costs": {"amount": "500", "currency": "CAD"},
+  "monthly_other_debt": {"amount": "400", "currency": "CAD"},
+  "property_address": {"line1": "123 FAKE ST", "city": "TORONTO", "region": "ON", "postal_code": "M5V0A1", "country": "CA"},
+  "property_value": {"amount": "500000", "currency": "CAD"},
+  "purchase_price": {"amount": "500000", "currency": "CAD"},
+  "down_payment": {"amount": "150000", "currency": "CAD"},
+  "requested_loan_amount": {"amount": "350000", "currency": "CAD"},
+  "amortization_years": 25,
+  "contract_rate_pct": "4.5",
+  "mqr_rate_pct": "5.25",
+  "product_type": "conventional"
+}

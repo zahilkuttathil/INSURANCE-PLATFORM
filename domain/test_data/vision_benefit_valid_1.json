@@ -1,0 +1,12 @@
+{
+  "claim_id": "VB-0001",
+  "claim_type": "vision_benefit",
+  "policy_number": "POL-700",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12"},
+  "total_billed": {"amount": "450.00", "currency": "CAD"},
+  "rendering_provider": {"npi": "1234567893", "name": "OPTICAL SHOP", "in_network": true},
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-07-01", "billed_amount": {"amount": "250.00", "currency": "CAD"}, "item_type": "frames", "description": "DESIGNER FRAMES", "allowance": {"amount": "200.00", "currency": "CAD"}},
+    {"line_number": 2, "service_date": "2025-07-01", "billed_amount": {"amount": "200.00", "currency": "CAD"}, "item_type": "lenses", "description": "PROGRESSIVE LENSES"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "claim_id": "VM-0002",
+  "claim_type": "vision_medical",
+  "policy_number": "POL-601",
+  "member": {"first_name": "JOHN", "last_name": "DOE", "date_of_birth": "1972-11-30"},
+  "total_billed": {"amount": "220.00", "currency": "CAD"},
+  "rendering_provider": {"npi": "9876543213", "name": "OPHTH ASSOC", "in_network": true},
+  "diagnosis_codes": ["H40.11X1"],
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-09-05", "billed_amount": {"amount": "220.00", "currency": "CAD"}, "cpt_code": "92014", "icd10_indication": "H40.11X1"}
+  ]
+}

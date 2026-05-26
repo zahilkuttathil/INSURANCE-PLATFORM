@@ -1,0 +1,28 @@
+{
+  "claim_id": "MP-0002",
+  "claim_type": "medical_professional",
+  "policy_number": "POL-200",
+  "member": {
+    "first_name": "JOHN",
+    "last_name": "DOE",
+    "date_of_birth": "1972-11-30",
+    "sex": "M"
+  },
+  "total_billed": {"amount": "120.00", "currency": "CAD"},
+  "billing_provider": {
+    "npi": "9876543213",
+    "name": "WESTSIDE FAMILY MED",
+    "in_network": true
+  },
+  "diagnosis_codes": ["J06.9"],
+  "service_lines": [
+    {
+      "line_number": 1,
+      "service_date": "2025-04-15",
+      "billed_amount": {"amount": "120.00", "currency": "CAD"},
+      "cpt_hcpcs_code": "99214",
+      "place_of_service": "11",
+      "diagnosis_pointers": [1]
+    }
+  ]
+}

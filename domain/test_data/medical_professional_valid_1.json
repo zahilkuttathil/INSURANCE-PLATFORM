@@ -1,0 +1,39 @@
+{
+  "claim_id": "MP-0001",
+  "claim_type": "medical_professional",
+  "policy_number": "POL-100",
+  "member": {
+    "first_name": "JANE",
+    "last_name": "DOE",
+    "date_of_birth": "1980-05-12",
+    "sex": "F",
+    "member_id": "MBR-1"
+  },
+  "total_billed": {"amount": "350.00", "currency": "CAD"},
+  "billing_provider": {
+    "npi": "1234567893",
+    "name": "DOWNTOWN CLINIC",
+    "in_network": true
+  },
+  "diagnosis_codes": ["E11.9", "I10"],
+  "service_lines": [
+    {
+      "line_number": 1,
+      "service_date": "2025-03-04",
+      "units": "1",
+      "billed_amount": {"amount": "200.00", "currency": "CAD"},
+      "cpt_hcpcs_code": "99213",
+      "place_of_service": "11",
+      "diagnosis_pointers": [1]
+    },
+    {
+      "line_number": 2,
+      "service_date": "2025-03-04",
+      "units": "1",
+      "billed_amount": {"amount": "150.00", "currency": "CAD"},
+      "cpt_hcpcs_code": "82947",
+      "place_of_service": "11",
+      "diagnosis_pointers": [1]
+    }
+  ]
+}
