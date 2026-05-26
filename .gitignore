@@ -1,0 +1,7 @@
+
+.venv-domain/
+__pycache__/
+*.pyc
+
+# AI squad venv
+.venv-ai/

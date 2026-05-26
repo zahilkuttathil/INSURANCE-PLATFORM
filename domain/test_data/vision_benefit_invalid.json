@@ -1,0 +1,11 @@
+{
+  "claim_id": "VB-BAD",
+  "claim_type": "vision_benefit",
+  "policy_number": "POL-X",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12"},
+  "total_billed": {"amount": "0.00", "currency": "CAD"},
+  "rendering_provider": {"npi": "1234567893", "name": "OPTICAL SHOP", "in_network": true},
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-07-01", "billed_amount": {"amount": "100.00", "currency": "CAD"}, "item_type": "magic_glasses", "description": "BAD ITEM"}
+  ]
+}

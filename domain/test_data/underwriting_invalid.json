@@ -1,0 +1,7 @@
+{
+  "applicant": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1985-04-04"},
+  "application_id": "UW-BAD",
+  "impairments": [{"description": "Asthma", "severity": "tornado"}],
+  "family_history": [],
+  "requirements": []
+}

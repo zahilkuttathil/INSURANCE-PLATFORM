@@ -1,0 +1,8 @@
+{
+  "applicant": {"first_name": "JOHN", "last_name": "DOE", "date_of_birth": "1970-01-01", "sex": "M"},
+  "application_id": "UW-0002",
+  "impairments": [],
+  "family_history": [],
+  "requirements": [{"name": "APS", "status": "pending"}],
+  "smoker": true
+}

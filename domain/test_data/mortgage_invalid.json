@@ -1,0 +1,18 @@
+{
+  "application_id": "MTG-BAD",
+  "applicant": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1985-04-04"},
+  "employment_type": "full_time",
+  "income_documents": [
+    {"doc_type": "lottery_ticket", "employer_name": "X", "annual_gross_income": {"amount": "100", "currency": "CAD"}}
+  ],
+  "annual_gross_income": {"amount": "100", "currency": "CAD"},
+  "monthly_housing_costs": {"amount": "0", "currency": "CAD"},
+  "monthly_other_debt": {"amount": "0", "currency": "CAD"},
+  "property_address": {"line1": "X", "city": "X", "region": "ON", "postal_code": "X"},
+  "property_value": {"amount": "100", "currency": "CAD"},
+  "purchase_price": {"amount": "100", "currency": "CAD"},
+  "down_payment": {"amount": "10", "currency": "CAD"},
+  "requested_loan_amount": {"amount": "90", "currency": "CAD"},
+  "amortization_years": 25,
+  "contract_rate_pct": "4.5"
+}

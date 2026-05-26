@@ -1,0 +1,43 @@
+# Common ignore list applied during `docker build` for all services.
+
+# VCS
+.git
+.gitignore
+.github
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
+
+# Editors / OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Build artefacts
+**/node_modules
+**/dist
+**/build
+**/.next
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/coverage
+**/.coverage
+**/htmlcov
+
+# Docs (not needed at runtime)
+docs
+*.md
+!api/README.md
+!frontend/README.md
+!voice-agent/README.md
+
+# Infra (built separately)
+infra
+azure.yaml
+docker-compose.yml

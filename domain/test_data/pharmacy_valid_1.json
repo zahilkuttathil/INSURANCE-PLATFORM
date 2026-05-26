@@ -1,0 +1,21 @@
+{
+  "claim_id": "RX-0001",
+  "claim_type": "pharmacy",
+  "policy_number": "POL-500",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12", "sex": "F"},
+  "total_billed": {"amount": "45.00", "currency": "CAD"},
+  "pharmacy_ncpdp_id": "1234567",
+  "prescriber_npi": "1234567893",
+  "rx_number": "RX-0001",
+  "service_line": {
+    "line_number": 1,
+    "service_date": "2025-08-01",
+    "billed_amount": {"amount": "45.00", "currency": "CAD"},
+    "ndc_code": "00071-0156-23",
+    "drug_name": "ATORVASTATIN 20MG",
+    "days_supply": 30,
+    "quantity_dispensed": 30,
+    "formulary_tier": 1,
+    "prior_auth_required": false
+  }
+}

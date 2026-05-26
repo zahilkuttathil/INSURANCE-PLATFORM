@@ -1,0 +1,11 @@
+{
+  "claim_id": "DEN-0002",
+  "claim_type": "dental",
+  "policy_number": "POL-401",
+  "member": {"first_name": "TIM", "last_name": "DOE", "date_of_birth": "2017-09-10", "sex": "M"},
+  "total_billed": {"amount": "60.00", "currency": "CAD"},
+  "billing_dentist": {"npi": "9876543213", "name": "KIDS DENTAL", "in_network": true},
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-07-12", "billed_amount": {"amount": "60.00", "currency": "CAD"}, "cdt_code": "D1120"}
+  ]
+}

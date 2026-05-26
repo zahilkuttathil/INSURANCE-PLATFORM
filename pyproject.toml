@@ -1,0 +1,22 @@
+[project]
+name = "insurance-fsi-platform"
+version = "2.0.0"
+description = "Insurance Domain FSI Platform v2.0 — FastAPI backend"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["api/tests"]
+asyncio_mode = "auto"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+plugins = []
+ignore_missing_imports = true

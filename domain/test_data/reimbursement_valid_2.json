@@ -1,0 +1,20 @@
+{
+  "claim_id": "REI-0002",
+  "claim_type": "reimbursement",
+  "policy_number": "POL-801",
+  "member": {"first_name": "JOHN", "last_name": "DOE", "date_of_birth": "1972-11-30"},
+  "total_billed": {"amount": "150.00", "currency": "CAD"},
+  "plan_currency": "CAD",
+  "receipts": [
+    {
+      "line_number": 1,
+      "service_date": "2025-09-01",
+      "billed_amount": {"amount": "150.00", "currency": "CAD"},
+      "vendor_name": "PARIS PHARMACY",
+      "description": "OTC MEDS",
+      "incurred_date": "2025-09-01",
+      "receipt_currency": "EUR",
+      "fx_rate_to_plan": "1.50"
+    }
+  ]
+}

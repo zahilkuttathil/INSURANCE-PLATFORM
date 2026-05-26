@@ -1,0 +1,13 @@
+{
+  "claim_id": "MI-BAD",
+  "claim_type": "medical_institutional",
+  "policy_number": "POL-X",
+  "member": {"first_name": "MARY", "last_name": "ROE", "date_of_birth": "1965-02-18"},
+  "total_billed": {"amount": "100.00", "currency": "CAD"},
+  "billing_facility": {"npi": "1234567893", "name": "HOSP", "in_network": true},
+  "type_of_bill": "ABCD",
+  "diagnosis_codes": ["M17.11"],
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-02-10", "billed_amount": {"amount": "100.00", "currency": "CAD"}, "revenue_code": "0450"}
+  ]
+}

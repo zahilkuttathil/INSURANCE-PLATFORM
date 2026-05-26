@@ -1,0 +1,27 @@
+{
+  "claim_id": "MP-BAD",
+  "claim_type": "medical_professional",
+  "policy_number": "POL-X",
+  "member": {
+    "first_name": "JANE",
+    "last_name": "DOE",
+    "date_of_birth": "1980-05-12"
+  },
+  "total_billed": {"amount": "100.00", "currency": "CAD"},
+  "billing_provider": {
+    "npi": "1234567893",
+    "name": "CLINIC",
+    "in_network": true
+  },
+  "diagnosis_codes": ["E11.9"],
+  "service_lines": [
+    {
+      "line_number": 1,
+      "service_date": "2025-03-04",
+      "billed_amount": {"amount": "100.00", "currency": "CAD"},
+      "cpt_hcpcs_code": "99213",
+      "place_of_service": "ZZ",
+      "diagnosis_pointers": [1]
+    }
+  ]
+}

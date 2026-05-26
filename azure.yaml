@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+#
+# Azure Developer CLI (azd) manifest — Insurance Domain FSI Platform v2.0.
+# Used by `azd up`, `azd provision`, `azd deploy`.
+
+name: insurance-domain-fsi
+metadata:
+  template: insurance-domain-fsi@2.0.0
+
+infra:
+  provider: bicep
+  path: infra
+  module: main
+
+services:
+  api:
+    project: ./api
+    language: python
+    host: containerapp
+    docker:
+      path: Dockerfile
+      context: .
+
+  frontend:
+    project: ./frontend
+    language: ts
+    host: containerapp
+    docker:
+      path: Dockerfile
+      context: .
+
+  claims-function:
+    project: ./api
+    language: python
+    host: containerapp
+    docker:
+      path: Dockerfile.function
+      context: .
+
+  voice-agent:
+    project: ./voice-agent
+    language: python
+    host: containerapp
+    docker:
+      path: Dockerfile
+      context: .
+
+hooks:
+  postprovision:
+    windows:
+      shell: pwsh
+      run: |
+        if (Test-Path scripts/postprovision.ps1) {
+          ./scripts/postprovision.ps1
+        } else {
+          Write-Host "No postprovision script found, skipping."
+        }
+      interactive: false
+      continueOnError: true
+    posix:
+      shell: sh
+      run: |
+        if [ -f scripts/postprovision.sh ]; then
+          ./scripts/postprovision.sh
+        else
+          echo "No postprovision script found, skipping."
+        fi
+      interactive: false
+      continueOnError: true
+  postdeploy:
+    windows:
+      shell: pwsh
+      run: |
+        if (Test-Path scripts/postdeploy.ps1) {
+          ./scripts/postdeploy.ps1
+        } else {
+          Write-Host "No postdeploy script found, skipping."
+        }
+      interactive: false
+      continueOnError: true
+    posix:
+      shell: sh
+      run: |
+        if [ -f scripts/postdeploy.sh ]; then
+          ./scripts/postdeploy.sh
+        else
+          echo "No postdeploy script found, skipping."
+        fi
+      interactive: false
+      continueOnError: true

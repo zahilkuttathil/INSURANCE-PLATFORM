@@ -1,0 +1,16 @@
+{
+  "applicant": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1985-04-04", "sex": "F"},
+  "application_id": "UW-0001",
+  "impairments": [
+    {"code_icd10": "E11.9", "description": "Type 2 diabetes mellitus", "severity": "moderate", "controlled": true}
+  ],
+  "family_history": [
+    {"relation": "father", "condition": "Coronary artery disease", "age_at_diagnosis": 55, "deceased": true}
+  ],
+  "requirements": [
+    {"name": "APS", "status": "received"},
+    {"name": "paramedical", "status": "ordered"}
+  ],
+  "smoker": false,
+  "summary_notes": "Well-controlled diabetic, family hx CAD; consider standard rates."
+}

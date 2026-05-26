@@ -1,0 +1,20 @@
+{
+  "application_id": "MTG-0002-FAIL-TDS",
+  "applicant": {"first_name": "JOHN", "last_name": "DOE", "date_of_birth": "1990-08-08", "sex": "M"},
+  "employment_type": "full_time",
+  "income_documents": [
+    {"doc_type": "t4", "employer_name": "ACME INC", "annual_gross_income": {"amount": "60000", "currency": "CAD"}}
+  ],
+  "annual_gross_income": {"amount": "60000", "currency": "CAD"},
+  "monthly_housing_costs": {"amount": "800", "currency": "CAD"},
+  "monthly_other_debt": {"amount": "2000", "currency": "CAD"},
+  "property_address": {"line1": "456 FAKE AVE", "city": "VANCOUVER", "region": "BC", "postal_code": "V6B1A1", "country": "CA"},
+  "property_value": {"amount": "800000", "currency": "CAD"},
+  "purchase_price": {"amount": "800000", "currency": "CAD"},
+  "down_payment": {"amount": "40000", "currency": "CAD"},
+  "requested_loan_amount": {"amount": "760000", "currency": "CAD"},
+  "amortization_years": 25,
+  "contract_rate_pct": "5.5",
+  "mqr_rate_pct": "5.25",
+  "product_type": "conventional"
+}

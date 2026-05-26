@@ -1,0 +1,12 @@
+{
+  "claim_id": "DEN-0001",
+  "claim_type": "dental",
+  "policy_number": "POL-400",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12", "sex": "F"},
+  "total_billed": {"amount": "250.00", "currency": "CAD"},
+  "billing_dentist": {"npi": "1234567893", "name": "SMILE DENTAL", "in_network": true},
+  "service_lines": [
+    {"line_number": 1, "service_date": "2025-06-01", "billed_amount": {"amount": "85.00", "currency": "CAD"}, "cdt_code": "D0120"},
+    {"line_number": 2, "service_date": "2025-06-01", "billed_amount": {"amount": "165.00", "currency": "CAD"}, "cdt_code": "D2391", "tooth_number": "14", "tooth_surfaces": ["O"]}
+  ]
+}

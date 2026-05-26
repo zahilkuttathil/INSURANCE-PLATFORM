@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "name": "Insurance FSI Platform",
+  "id": "insurance-fsi-platform",
+  "description": "Insurance Domain FSI Platform - claims analysis, policy search, actuarial projections, and underwriting automation across 10+ insurance domains.",
+  "publisher": "Insurance FSI Squad",
+  "version": "1.0.0",
+  "icon": "https://example.com/icons/fsi-platform.png",
+  "endpoints": {
+    "mcp": "https://api.insurance-fsi.example.com/mcp",
+    "discover": "https://api.insurance-fsi.example.com/mcp/discover",
+    "health": "https://api.insurance-fsi.example.com/mcp/health"
+  },
+  "authentication": {
+    "type": "oauth2",
+    "flow": "client_credentials",
+    "token_url": "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
+    "scopes": [
+      "claims:read",
+      "claims:write",
+      "policies:read",
+      "sandbox:execute",
+      "payment:initiate"
+    ]
+  },
+  "capabilities": [
+    {
+      "resource": "claims",
+      "description": "Insurance claims across 10+ domains.",
+      "tools": ["analyze", "payment", "list"]
+    },
+    {
+      "resource": "policies",
+      "description": "Policy documents and coverage rules.",
+      "tools": ["search", "list"]
+    },
+    {
+      "resource": "glossary",
+      "description": "Insurance domain glossary.",
+      "tools": ["search"]
+    },
+    {
+      "resource": "sandbox",
+      "description": "ACA Sandbox actuarial projections.",
+      "tools": ["projection"]
+    },
+    {
+      "resource": "applications",
+      "description": "Underwriting applications.",
+      "tools": ["list"]
+    }
+  ],
+  "triggers": [],
+  "metadata": {
+    "category": "Insurance / FSI",
+    "supported_personas": [
+      "claims_adjuster",
+      "underwriter",
+      "actuary",
+      "policy_holder",
+      "broker"
+    ]
+  }
+}

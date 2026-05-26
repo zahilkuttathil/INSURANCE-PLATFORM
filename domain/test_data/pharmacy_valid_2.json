@@ -1,0 +1,22 @@
+{
+  "claim_id": "RX-0002",
+  "claim_type": "pharmacy",
+  "policy_number": "POL-501",
+  "member": {"first_name": "JOHN", "last_name": "DOE", "date_of_birth": "1972-11-30", "sex": "M"},
+  "total_billed": {"amount": "300.00", "currency": "CAD"},
+  "pharmacy_ncpdp_id": "7654321",
+  "prescriber_npi": "9876543213",
+  "rx_number": "RX-0002",
+  "service_line": {
+    "line_number": 1,
+    "service_date": "2025-08-10",
+    "billed_amount": {"amount": "300.00", "currency": "CAD"},
+    "ndc_code": "00074337690",
+    "drug_name": "HUMIRA 40MG/0.4ML",
+    "days_supply": 28,
+    "quantity_dispensed": 2,
+    "formulary_tier": 4,
+    "prior_auth_required": true,
+    "prior_auth_number": "PA-998"
+  }
+}

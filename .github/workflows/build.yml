@@ -1,0 +1,96 @@
+name: build
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  lint-bicep:
+    name: Lint Bicep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Bicep CLI
+        run: |
+          curl -Lo bicep https://github.com/Azure/bicep/releases/latest/download/bicep-linux-x64
+          chmod +x bicep && sudo mv bicep /usr/local/bin/bicep
+          bicep --version
+      - name: Bicep build (compile all modules)
+        run: bicep build infra/main.bicep
+      - name: Bicep lint
+        run: bicep lint infra/main.bicep
+
+  validate-compose:
+    name: Validate docker-compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create .env from example
+        run: cp .env.example .env
+      - name: docker compose config
+        run: docker compose config -q
+
+  build-images:
+    name: Build ${{ matrix.service }} image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, frontend, voice-agent]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ${{ matrix.service }} (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          file: ./${{ matrix.service }}/Dockerfile
+          push: false
+          load: true
+          tags: fsi-${{ matrix.service }}:pr-${{ github.event.pull_request.number || 'manual' }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+        continue-on-error: true # Dockerfiles owned by other squads may not exist yet
+      - name: Save image artifact
+        if: success()
+        run: |
+          mkdir -p artifacts
+          docker save fsi-${{ matrix.service }}:pr-${{ github.event.pull_request.number || 'manual' }} \
+            -o artifacts/${{ matrix.service }}.tar || true
+      - name: Upload image artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.service }}
+          path: artifacts/${{ matrix.service }}.tar
+          if-no-files-found: ignore
+          retention-days: 7
+
+  squad-tests:
+    name: Squad tests (infra)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Bicep CLI
+        run: |
+          curl -Lo bicep https://github.com/Azure/bicep/releases/latest/download/bicep-linux-x64
+          chmod +x bicep && sudo mv bicep /usr/local/bin/bicep
+      - name: Ensure all parameter files compile against main.bicep
+        run: |
+          for f in infra/parameters/*.bicepparam; do
+            echo "::group::Compile $f"
+            bicep build-params "$f" --stdout >/dev/null
+            echo "::endgroup::"
+          done
+      - name: Forbid hardcoded secrets in infra
+        run: |
+          set -e
+          if grep -RIn --include='*.bicep' -E '(password|secret|connectionString)\s*[:=]\s*'\''[A-Za-z0-9]{8,}'\''' infra/; then
+            echo "::error::Found possible hardcoded secret in Bicep"
+            exit 1
+          fi

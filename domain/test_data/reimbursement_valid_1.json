@@ -1,0 +1,20 @@
+{
+  "claim_id": "REI-0001",
+  "claim_type": "reimbursement",
+  "policy_number": "POL-800",
+  "member": {"first_name": "JANE", "last_name": "DOE", "date_of_birth": "1980-05-12"},
+  "total_billed": {"amount": "275.50", "currency": "CAD"},
+  "plan_currency": "CAD",
+  "receipts": [
+    {
+      "line_number": 1,
+      "service_date": "2025-06-20",
+      "billed_amount": {"amount": "275.50", "currency": "CAD"},
+      "vendor_name": "PHYSIO CLINIC",
+      "description": "PHYSIOTHERAPY SESSION",
+      "incurred_date": "2025-06-20",
+      "receipt_currency": "CAD",
+      "fx_rate_to_plan": "1"
+    }
+  ]
+}
