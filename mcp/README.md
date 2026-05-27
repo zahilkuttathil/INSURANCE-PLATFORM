@@ -28,6 +28,15 @@ pytest mcp/tests -q
 python -m compileall mcp
 ```
 
+## Phase 4 quality, guardrails, evals, A/B, and cost
+
+- Guardrails (`mcp.guardrails`) protect all LLM-calling tools: content safety, PII redaction, prompt-injection detection, output cleanup, and citation validation.
+- Evals (`mcp.evals`) include golden claims, explanations, RAG QA, and red-team JSONL suites. Run with `python -m mcp.evals.cli run --suite golden_claims`.
+- Experiments (`mcp.experiments`) provide sticky A/B model bucketing for claim analysis.
+- Cost tracking (`mcp.cost`) logs token usage to `mcp/cost/usage_log.jsonl` and exposes admin summaries.
+
+See `GUARDRAILS.md`, `EVALS.md`, and `COST.md`.
+
 ## Phase 3 RAG, LLM, and observability
 
 - `mcp.rag` chunks reference/fixture documents, embeds with Azure OpenAI `text-embedding-3-small`, and falls back to deterministic hash embeddings when Azure config is absent.

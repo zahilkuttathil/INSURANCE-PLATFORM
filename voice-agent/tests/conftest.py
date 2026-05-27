@@ -17,7 +17,7 @@ def _load(name: str, path: pathlib.Path) -> types.ModuleType:
     spec.loader.exec_module(module)
     return module
 
-for module_name in ["transcription", "tts", "intent_classifier", "azure_speech", "streaming", "observability"]:
+for module_name in ["transcription", "tts", "intent_classifier", "azure_speech", "streaming", "observability", "wake_word", "conversation_manager", "barge_in"]:
     if module_name not in sys.modules:
         _load(module_name, ROOT / f"{module_name}.py")
 if "voice_main" not in sys.modules:

@@ -30,3 +30,10 @@ The `/ws/voice` endpoint supports two modes:
 Azure Speech and TTS are enabled by `AZURE_SPEECH_KEY` plus `AZURE_SPEECH_REGION`; otherwise deterministic mocks are used. TTS caches audio bytes by text/voice hash.
 
 Streaming chat tokens are available at `/mcp/chat/ws` with `{ "session_id": "demo", "message": "Explain claim MP-0001" }`.
+
+## Phase 4 conversation enhancements
+
+- `wake_word.py` provides a Porcupine-style stub that triggers on phrases such as "hey insurer".
+- `conversation_manager.py` tracks multi-turn state: intent → slot filling → confirmation → execution.
+- `barge_in.py` lets incoming user audio interrupt in-progress TTS playback.
+- `/ws/voice` ready events advertise `wake_word`, `barge_in`, and `conversation_manager` features.

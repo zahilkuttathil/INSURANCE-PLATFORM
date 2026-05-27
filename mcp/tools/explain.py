@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from mcp.llm.factory import get_llm_provider
+from mcp.guardrails import guarded_chat_completion
 from mcp.registry import Tool
 from mcp.tools import analyze
 
@@ -22,10 +22,11 @@ async def _invoke(args: Dict[str, Any]) -> Dict[str, Any]:
     else:
         reasons = "; ".join(f"{c.get('rule_id')}: {c.get('reason')}" for c in citations)
         prompt = f"Explain claim {args['claim_id']} decision {decision} using these rule citations: {reasons}"
-        completion = await get_llm_provider().chat_completion([
+        allowed = [c.get("rule_id", c) if isinstance(c, dict) else c for c in citations]
+        completion = await guarded_chat_completion([
             {"role": "system", "content": "Write concise insurance claim decision explanations. Do not invent citations."},
             {"role": "user", "content": prompt},
-        ])
+        ], tool_name="explain", agent_id=args.get("claim_id", "unknown"), allowed_citations=allowed)
         explanation = completion.get("content") or f"Claim {args['claim_id']} is {decision} based on the configured rules. The key findings were: {reasons}. This is generated prose; the cited rule outcomes remain the source of truth."
         if args['claim_id'] not in explanation:
             explanation = f"Claim {args['claim_id']}: {explanation}"
