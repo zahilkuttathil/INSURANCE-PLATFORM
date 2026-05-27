@@ -18,6 +18,9 @@ param enablePrivateEndpoints = false
 param enableFrontDoor = false
 param postgresBackupRetentionDays = 7
 param enableCosmosContinuousBackup = false
+param budgetContactEmails = [
+  'ops-team@example.com'
+]
 
 param tags = {
   project: 'insurance-domain-fsi'

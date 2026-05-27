@@ -39,6 +39,9 @@ param logAnalyticsWorkspaceId string = ''
 @description('Enable continuous backup for production-grade point-in-time restore.')
 param enableContinuousBackup bool = false
 
+@description('Additional Cosmos DB account locations for read replicas/failover. Each item: { locationName, failoverPriority, isZoneRedundant }.')
+param geoReplicaLocations array = []
+
 var cosmosAccountName = toLower('${prefix}-${env}-cosmos-${uniqueString(resourceGroup().id)}')
 
 resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
@@ -55,13 +58,13 @@ resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
     consistencyPolicy: {
       defaultConsistencyLevel: 'Session'
     }
-    locations: [
+    locations: concat([
       {
         locationName: location
         failoverPriority: 0
         isZoneRedundant: env == 'prod'
       }
-    ]
+    ], geoReplicaLocations)
     capabilities: [
       {
         name: 'EnableServerless'
@@ -70,7 +73,7 @@ resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
     backupPolicy: enableContinuousBackup ? {
       type: 'Continuous'
       continuousModeProperties: {
-        tier: 'Continuous7Days'
+        tier: env == 'prod' ? 'Continuous30Days' : 'Continuous7Days'
       }
     } : {
       type: 'Periodic'

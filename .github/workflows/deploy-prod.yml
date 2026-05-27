@@ -39,7 +39,7 @@ jobs:
           fi
 
   provision:
-    name: Provision (Bicep) → prod
+    name: Provision Bicep to prod
     needs: guard
     runs-on: ubuntu-latest
     environment:
@@ -89,7 +89,7 @@ jobs:
           echo "frontendFqdn=$(jq -r '.properties.outputs.frontendFqdn.value' deployment.json)" >> "$GITHUB_OUTPUT"
 
   build-and-push:
-    name: Build & push ${{ matrix.service }}
+    name: Build and push ${{ matrix.service }}
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -97,7 +97,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [api, frontend, voice-agent]
+        include:
+          - service: api
+            context: api
+            file: api/Dockerfile
+          - service: frontend
+            context: frontend
+            file: frontend/Dockerfile
+          - service: voice-agent
+            context: voice-agent
+            file: voice-agent/Dockerfile
+          - service: claims-function
+            context: api
+            file: api/Dockerfile.function
     steps:
       - uses: actions/checkout@v4
       - name: Azure login (OIDC)
@@ -111,25 +123,35 @@ jobs:
           ACR_NAME="${{ needs.provision.outputs.acrLoginServer }}"
           az acr login --name "${ACR_NAME%%.*}"
       - uses: docker/setup-buildx-action@v3
-      - name: Build & push
+      - name: Build and push
         uses: docker/build-push-action@v6
         with:
-          context: ./${{ matrix.service }}
-          file: ./${{ matrix.service }}/Dockerfile
+          context: ./${{ matrix.context }}
+          file: ./${{ matrix.file }}
           push: true
           tags: |
             ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:${{ inputs.image_tag }}
+            ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:${{ github.sha }}
             ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:latest
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
-  update-apps:
-    name: Update Container Apps
+  blue-green-canary:
+    name: Blue-green canary ${{ matrix.service }}
     runs-on: ubuntu-latest
     needs: [provision, build-and-push]
     strategy:
+      fail-fast: false
       matrix:
-        service: [api, frontend, voice-agent]
+        include:
+          - service: api
+            smoke_target: api
+          - service: frontend
+            smoke_target: frontend
+          - service: voice-agent
+            smoke_target: none
+          - service: claims-function
+            smoke_target: none
     steps:
       - name: Azure login (OIDC)
         uses: azure/login@v2
@@ -137,59 +159,105 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Capture previous active revision
+      - name: Deploy new revision at zero traffic
+        id: deploy_revision
+        env:
+          APP: fsi-${{ env.ENV_NAME }}-${{ matrix.service }}
+          RG: ${{ needs.provision.outputs.resourceGroupName }}
+          IMAGE: ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:${{ inputs.image_tag }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          suffix="${SHORT_SHA:0:7}"
+          previous=$(az containerapp revision list --name "$APP" --resource-group "$RG" --query "[?properties.active].name | [0]" -o tsv)
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          az containerapp update --name "$APP" --resource-group "$RG" --image "$IMAGE" --revision-suffix "$suffix"
+          new_revision=$(az containerapp revision list --name "$APP" --resource-group "$RG" --query "[?properties.active].name | [0]" -o tsv)
+          echo "new_revision=$new_revision" >> "$GITHUB_OUTPUT"
+          if [ -n "$previous" ] && [ "$previous" != "$new_revision" ]; then
+            az containerapp ingress traffic set --name "$APP" --resource-group "$RG" --revision-weight "$previous=100" "$new_revision=0"
+          fi
+      - name: Smoke and synthetic gate before traffic
+        if: matrix.smoke_target != 'none'
+        env:
+          API_FQDN: ${{ needs.provision.outputs.apiFqdn }}
+          FRONTEND_FQDN: ${{ needs.provision.outputs.frontendFqdn }}
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.smoke_target }}" = "api" ]; then
+            url="https://${API_FQDN}/health"
+          else
+            url="https://${FRONTEND_FQDN}/"
+          fi
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "$url" >/dev/null; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - name: Canary 10 percent
+        run: |
+          set -euo pipefail
+          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
+          RG="${{ needs.provision.outputs.resourceGroupName }}"
+          OLD="${{ steps.deploy_revision.outputs.previous }}"
+          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
+          if [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then
+            az containerapp ingress traffic set --name "$APP" --resource-group "$RG" --revision-weight "$OLD=90" "$NEW=10"
+          fi
+      - name: Health gate 10 percent
+        if: matrix.smoke_target != 'none'
+        env:
+          API_FQDN: ${{ needs.provision.outputs.apiFqdn }}
+          FRONTEND_FQDN: ${{ needs.provision.outputs.frontendFqdn }}
+        run: |
+          if [ "${{ matrix.smoke_target }}" = "api" ]; then url="https://${API_FQDN}/health"; else url="https://${FRONTEND_FQDN}/"; fi
+          curl -fsS "$url" >/dev/null
+      - name: Canary 50 percent
         run: |
           APP="fsi-${ENV_NAME}-${{ matrix.service }}"
-          az containerapp revision list --name "$APP" --resource-group "${{ needs.provision.outputs.resourceGroupName }}" \
-            --query "[?properties.active].name | [0]" -o tsv > previous-${{ matrix.service }}.txt
-      - name: Update app image
+          RG="${{ needs.provision.outputs.resourceGroupName }}"
+          OLD="${{ steps.deploy_revision.outputs.previous }}"
+          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
+          if [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then
+            az containerapp ingress traffic set --name "$APP" --resource-group "$RG" --revision-weight "$OLD=50" "$NEW=50"
+          fi
+      - name: Health gate 50 percent
+        if: matrix.smoke_target != 'none'
+        env:
+          API_FQDN: ${{ needs.provision.outputs.apiFqdn }}
+          FRONTEND_FQDN: ${{ needs.provision.outputs.frontendFqdn }}
         run: |
-          az containerapp update \
-            --name "fsi-${ENV_NAME}-${{ matrix.service }}" \
-            --resource-group "${{ needs.provision.outputs.resourceGroupName }}" \
-            --image "${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:${{ inputs.image_tag }}"
-      - name: Upload previous revision
-        uses: actions/upload-artifact@v4
-        with:
-          name: previous-${{ matrix.service }}
-          path: previous-${{ matrix.service }}.txt
-          retention-days: 1
-
-  smoke-test:
-    name: Smoke test and rollback on failure
-    runs-on: ubuntu-latest
-    needs: [provision, update-apps]
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: previous-*
-          merge-multiple: true
-      - name: Smoke test API
-        id: smoke
-        continue-on-error: true
+          if [ "${{ matrix.smoke_target }}" = "api" ]; then url="https://${API_FQDN}/health"; else url="https://${FRONTEND_FQDN}/"; fi
+          curl -fsS "$url" >/dev/null
+      - name: Promote production label and route 100 percent
         run: |
-          for endpoint in health openapi.json; do
-            ok=false
-            for i in 1 2 3 4 5 6; do
-              if curl -fsS "https://${{ needs.provision.outputs.apiFqdn }}/${endpoint}" >/dev/null; then ok=true; break; fi
-              sleep 15
-            done
-            if [ "$ok" != "true" ]; then exit 1; fi
-          done
-      - name: Azure login (OIDC)
-        if: steps.smoke.outcome == 'failure'
-        uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Roll back active revisions
-        if: steps.smoke.outcome == 'failure'
+          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
+          RG="${{ needs.provision.outputs.resourceGroupName }}"
+          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
+          az containerapp revision label add --name "$APP" --resource-group "$RG" --revision "$NEW" --label production --yes
+          az containerapp ingress traffic set --name "$APP" --resource-group "$RG" --revision-weight "$NEW=100"
+      - name: Soak then deactivate old revision
         run: |
-          for service in api frontend voice-agent; do
-            rev=$(cat "previous-${service}.txt" 2>/dev/null || true)
-            if [ -n "$rev" ]; then
-              az containerapp revision activate --name "fsi-${ENV_NAME}-${service}" --resource-group "${{ needs.provision.outputs.resourceGroupName }}" --revision "$rev"
-            fi
-          done
+          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
+          RG="${{ needs.provision.outputs.resourceGroupName }}"
+          OLD="${{ steps.deploy_revision.outputs.previous }}"
+          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
+          sleep 600
+          if [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then
+            az containerapp revision deactivate --name "$APP" --resource-group "$RG" --revision "$OLD"
+          fi
+      - name: Roll back on failure
+        if: failure()
+        run: |
+          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
+          RG="${{ needs.provision.outputs.resourceGroupName }}"
+          OLD="${{ steps.deploy_revision.outputs.previous }}"
+          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
+          if [ -n "$OLD" ]; then
+            az containerapp revision activate --name "$APP" --resource-group "$RG" --revision "$OLD"
+            az containerapp ingress traffic set --name "$APP" --resource-group "$RG" --revision-weight "$OLD=100"
+          fi
+          if [ -n "$NEW" ] && [ "$NEW" != "$OLD" ]; then
+            az containerapp revision deactivate --name "$APP" --resource-group "$RG" --revision "$NEW" || true
+          fi
           exit 1
