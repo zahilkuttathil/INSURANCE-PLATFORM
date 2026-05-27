@@ -54,3 +54,20 @@ rules_engine_evaluation_duration_seconds_sum{rule_id="OSFI-B20-001"} 0.000123000
 ## Reference data scale
 
 Phase 3 reference catalogs include 5,200 ICD-10-CM sharded synthetic-format entries, ICD-10-PCS 1,000, CPT 2,000+, HCPCS Level II 1,000, CDT 1,000+, NDC 5,000+, CMS POS, and NUBC revenue-code samples. The loader auto-detects shards, provides LRU caching, substring/token search, and `bulk_validate`.
+
+## Phase 4 Rules (30-rule catalog update)
+
+
+New rules added in Phase 4:
+
+1. MED-STEP-001 StepTherapyRule - CMS Part D/FDA step therapy review.
+2. MED-GENDER-001 GenderAppropriatenessRule - AMA/CMS sex-specific service review.
+3. COMP-AML-001 AMLLargeTransactionRule - FinCEN/FINTRAC cash threshold review.
+4. COMP-GDPR-001 GDPRMinimizationRule - GDPR Articles 5 and 25 data minimization.
+5. COMP-ADA-001 ADAAccommodationRule - ADA accommodation expedited processing.
+6. AUTO-MULTI-001 MultiVehicleAllocationRule - NAIC auto liability allocation.
+7. LIFE-SUICIDE-001 SuicideClauseRule - two-year suicide exclusion.
+8. LIFE-MISREP-001 MaterialMisrepresentationRule - contestability misrepresentation review.
+9. PROP-ACV-002 ReplacementVsACVRule - ISO/ACORD ACV vs RCV settlement lookup.
+
+Total deterministic rule catalog target: 30 rules. All rules include source citations in class docstrings.

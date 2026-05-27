@@ -1,38 +1,30 @@
 """Fraud/waste/abuse indicator rule."""
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Any
 
+from domain.fraud import FraudScorer
 from ..base import Decision, Rule, RuleCategory, RuleResult
-from ..utils import code, get_value, lines
+from ..utils import get_value
 
 
 class FraudIndicatorRule(Rule):
-    """Flag upcoding, unbundling, and impossible-day billing patterns.
+    """Flag fraud, waste and abuse patterns using the Phase 4 fraud scorer.
 
-    Source: CMS Program Integrity Manual fraud/waste/abuse concepts and OIG work-plan
-    risk areas including upcoding, unbundling, and medically impossible services.
+    Source: CMS Program Integrity Manual, HHS-OIG Work Plan, NAIC SIU model practices,
+    and FinCEN suspicious activity typologies.
     """
 
     rule_id = "COMP-FWA-001"
     category = RuleCategory.FRAUD
     priority = 12
 
+    def __init__(self, scorer: FraudScorer | None = None, review_threshold: float = 0.10) -> None:
+        self.scorer = scorer or FraudScorer()
+        self.review_threshold = review_threshold
+
     def evaluate(self, claim: Any) -> RuleResult:
-        indicators: list[str] = []
-        codes = [code(line) for line in lines(claim)]
-        diagnoses = set(get_value(claim, "diagnosis_codes", []) or [])
-        if "99215" in codes and diagnoses.intersection({"Z00.00", "J00"}):
-            indicators.append("possible upcoding: high-level E/M with low-acuity diagnosis")
-        if {"11042", "97597"}.issubset(set(codes)):
-            indicators.append("possible unbundling: debridement pair")
-        units_by_day: dict[str, Decimal] = {}
-        for line in lines(claim):
-            day = str(get_value(line, "service_date", ""))[:10]
-            units_by_day[day] = units_by_day.get(day, Decimal("0")) + Decimal(str(get_value(line, "units", 1)))
-        if any(units > 24 for units in units_by_day.values()):
-            indicators.append("impossible-day pattern: more than 24 units in one day")
-        if indicators:
-            return RuleResult(Decision.NEEDS_REVIEW, "; ".join(indicators), self.rule_id, self.category, metadata={"indicators": indicators})
-        return RuleResult(Decision.ALLOW, "No fraud indicators detected", self.rule_id, self.category)
+        score = self.scorer.score(claim, get_value(claim, 'history', []) or [])
+        if score.score >= self.review_threshold:
+            return RuleResult(Decision.NEEDS_REVIEW, score.explanation, self.rule_id, self.category, {'indicators': score.indicators, 'fraud_score': score.score})
+        return RuleResult(Decision.ALLOW, score.explanation, self.rule_id, self.category, {'indicators': score.indicators, 'fraud_score': score.score})
