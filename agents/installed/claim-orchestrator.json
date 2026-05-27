@@ -1,0 +1,8 @@
+{
+  "id": "claim-orchestrator",
+  "name": "Claim Orchestrator",
+  "description": "Routes insurance claims across domain specialty agents and human review.",
+  "capabilities": ["claim_triage", "domain_routing", "human_escalation"],
+  "version": "2.0.0",
+  "publisher": "Insurance Domain FSI"
+}
