@@ -1,0 +1,6 @@
+{
+  "scenario": "fraud_flag",
+  "indicator": "impossible_day",
+  "claim_id": "FRAUD-3",
+  "synthetic": true
+}

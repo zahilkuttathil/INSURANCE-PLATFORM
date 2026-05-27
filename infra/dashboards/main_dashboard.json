@@ -1,0 +1,44 @@
+{
+  "lenses": {
+    "0": {
+      "order": 0,
+      "parts": {
+        "0": {
+          "position": { "x": 0, "y": 0, "colSpan": 6, "rowSpan": 4 },
+          "metadata": {
+            "inputs": [],
+            "type": "Extension/HubsExtension/PartType/MarkdownPart",
+            "settings": {
+              "content": {
+                "settings": {
+                  "content": "# Insurance Domain FSI Platform\n\nProduction operations dashboard for Container Apps, API health, data services, and deployment signals.",
+                  "title": "Overview",
+                  "subtitle": "Phase 2 observability"
+                }
+              }
+            }
+          }
+        },
+        "1": {
+          "position": { "x": 6, "y": 0, "colSpan": 6, "rowSpan": 4 },
+          "metadata": {
+            "inputs": [],
+            "type": "Extension/HubsExtension/PartType/MarkdownPart",
+            "settings": {
+              "content": {
+                "settings": {
+                  "content": "## Key queries\n\n- High error rate alert: requests failed > 5% / 5 min\n- DB failures: PostgreSQL FATAL/connection errors\n- Key Vault denied: 403/Forbidden telemetry\n- ACR push failures: ContainerRegistryRepositoryEvents",
+                  "title": "Operational signals",
+                  "subtitle": "Log Analytics"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "metadata": {
+    "model": { "timeRange": { "value": { "relative": { "duration": 24, "timeUnit": 1 } }, "type": "MsPortalFx.Composition.Configuration.ValueTypes.TimeRange" } }
+  }
+}

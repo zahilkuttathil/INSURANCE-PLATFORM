@@ -1,0 +1,93 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.0/schema.json",
+  "version": "1.0.0",
+  "id": "insurance-fsi-m365-agent",
+  "name": "Insurance FSI Agent",
+  "description": "Microsoft 365 Copilot declarative agent for Insurance FSI MCP tools.",
+  "instructions": "Use the MCP plugin actions to help with claims, payments, projections, policy search, glossary lookup, and underwriting applications. Require confirmation for payment and projection.",
+  "conversation_starters": [
+    {
+      "title": "Analyze a claim",
+      "text": "Analyze claim MP-0001"
+    },
+    {
+      "title": "List dental claims",
+      "text": "List pending dental claims"
+    },
+    {
+      "title": "Run a projection",
+      "text": "Project severity for medical professional claims"
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "MCP tools",
+      "tools": [
+        {
+          "name": "analyze",
+          "resource": "claims",
+          "description": "Analyze a claim with RulesEngine citations",
+          "requires_confirmation": false
+        },
+        {
+          "name": "payment",
+          "resource": "claims",
+          "description": "Calculate and initiate claim payment",
+          "requires_confirmation": true
+        },
+        {
+          "name": "projection",
+          "resource": "sandbox",
+          "description": "Run Monte Carlo actuarial projection",
+          "requires_confirmation": true
+        },
+        {
+          "name": "search",
+          "resource": "policies/glossary",
+          "description": "Keyword search reference catalogs",
+          "requires_confirmation": false
+        },
+        {
+          "name": "list",
+          "resource": "claims/policies/applications",
+          "description": "List fixture-backed entities",
+          "requires_confirmation": false
+        },
+        {
+          "name": "extract",
+          "resource": "claims",
+          "description": "Extract structured fields from document text",
+          "requires_confirmation": false
+        },
+        {
+          "name": "explain",
+          "resource": "claims",
+          "description": "Generate claim decision explanation",
+          "requires_confirmation": false
+        },
+        {
+          "name": "fraud_score",
+          "resource": "claims",
+          "description": "Score fraud indicators",
+          "requires_confirmation": false
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "insurance-fsi-mcp",
+      "file": "copilot_manifest.json"
+    }
+  ],
+  "auth": {
+    "type": "oauth2",
+    "scopes": [
+      "claims.read",
+      "claims.write",
+      "policies.read",
+      "sandbox.execute",
+      "payments.write"
+    ]
+  }
+}

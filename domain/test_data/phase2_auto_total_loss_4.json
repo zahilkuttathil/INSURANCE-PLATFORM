@@ -1,0 +1,13 @@
+{
+  "scenario": "auto_total_loss",
+  "damage_estimate": {
+    "amount": "1000.0",
+    "currency": "CAD"
+  },
+  "actual_cash_value": {
+    "amount": "10000",
+    "currency": "CAD"
+  },
+  "expected_total_loss": false,
+  "synthetic": true
+}

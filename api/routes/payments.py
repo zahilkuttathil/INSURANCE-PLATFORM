@@ -1,82 +1,62 @@
-"""Payment endpoints (Phase 1 stubs)."""
-
+"""Payment endpoints."""
 from __future__ import annotations
-
 import uuid
-
-from fastapi import APIRouter, HTTPException, Query, Request, status
-
-from api.schemas.common import StubResponse
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from api.models.claim import Claim
+from api.models.payment import Payment
+from api.routes.deps import get_db
 from api.schemas.payment import PaymentCreateRequest, PaymentResponse
 from api.security.agent_only import agent_only
 from api.security.agent_types import AgentType
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
-
-
-def _stub(request: Request) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail={
-            "error": "not_implemented",
-            "detail": "Endpoint stubbed for Phase 1",
-            "endpoint": request.url.path,
-            "phase": "phase-1",
-        },
-    )
-
+async def _get_payment(session: AsyncSession, payment_id: uuid.UUID) -> Payment:
+    payment = await session.get(Payment, payment_id)
+    if payment is None: raise HTTPException(status_code=404, detail={"error":"not_found","detail":"Payment not found"})
+    return payment
 
 @router.get("", response_model=list[PaymentResponse], summary="List payments")
-async def list_payments(
-    request: Request,
-    page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=50, ge=1, le=500),
-    status_filter: str | None = Query(default=None, alias="status"),
-) -> list[PaymentResponse]:
-    raise _stub(request)
+async def list_payments(page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), status_filter: str | None = Query(None, alias="status"), claim_id: uuid.UUID | None = None, session: AsyncSession = Depends(get_db)) -> list[Payment]:
+    stmt = select(Payment)
+    if status_filter: stmt = stmt.where(Payment.status == status_filter)
+    if claim_id: stmt = stmt.where(Payment.claim_id == claim_id)
+    return list((await session.scalars(stmt.offset((page-1)*page_size).limit(page_size))).all())
 
-
-@router.post(
-    "",
-    response_model=PaymentResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Create payment",
-)
-@agent_only(
-    agent_types=[AgentType.COPILOT, AgentType.FOUNDRY],
-    require_scopes=["payment:initiate"],
-)
-async def create_payment(request: Request, payload: PaymentCreateRequest) -> PaymentResponse:
-    raise _stub(request)
-
+@router.post("", response_model=PaymentResponse, status_code=201, summary="Create payment")
+@agent_only(agent_types=[AgentType.COPILOT, AgentType.FOUNDRY], require_scopes=["payment:initiate"])
+async def create_payment(request: Request, payload: PaymentCreateRequest, session: AsyncSession = Depends(get_db)) -> Payment:
+    claim = await session.get(Claim, payload.claim_id)
+    if claim is None: raise HTTPException(status_code=404, detail="Claim not found")
+    if claim.decision != "approved" and claim.status != "approved": raise HTTPException(status_code=409, detail="Claim must be approved before payment")
+    payment = Payment(claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=payload.amount, currency=payload.currency, method=payload.method, status="pending", initiated_at=datetime.now(timezone.utc), payload=payload.payload)
+    session.add(payment); await session.commit(); await session.refresh(payment); return payment
 
 @router.get("/{payment_id}", response_model=PaymentResponse, summary="Get payment")
-async def get_payment(request: Request, payment_id: uuid.UUID) -> PaymentResponse:
-    raise _stub(request)
+async def get_payment(payment_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> Payment:
+    return await _get_payment(session, payment_id)
 
+@router.post("/{payment_id}/confirm", response_model=PaymentResponse, summary="Confirm a payment")
+@agent_only(agent_types=[AgentType.COPILOT, AgentType.FOUNDRY], require_scopes=["payment:initiate"])
+async def confirm_payment(request: Request, payment_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> Payment:
+    p = await _get_payment(session, payment_id); p.status = "settled"; p.confirmed_at = datetime.now(timezone.utc); await session.commit(); await session.refresh(p); return p
 
-@router.post(
-    "/{payment_id}/confirm",
-    response_model=PaymentResponse,
-    summary="Confirm a payment",
-)
-async def confirm_payment(request: Request, payment_id: uuid.UUID) -> PaymentResponse:
-    raise _stub(request)
+@router.post("/{payment_id}/reverse", response_model=PaymentResponse, summary="Reverse a payment")
+@agent_only(agent_types=[AgentType.COPILOT, AgentType.FOUNDRY], require_scopes=["payment:initiate"])
+async def reverse_payment(request: Request, payment_id: uuid.UUID, payload: dict | None = None, session: AsyncSession = Depends(get_db)) -> Payment:
+    p = await _get_payment(session, payment_id); p.status = "reversed"; p.reversed_at = datetime.now(timezone.utc); p.payload = {**(p.payload or {}), "reversal_reason": (payload or {}).get("reason", "not specified")}; await session.commit(); await session.refresh(p); return p
 
+@router.get("/{payment_id}/audit", summary="Payment audit trail")
+async def payment_audit(payment_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> dict:
+    p = await _get_payment(session, payment_id); return {"items":[{"type":"created", "at": p.created_at.isoformat()}, {"type":p.status, "at": (p.confirmed_at or p.reversed_at or p.updated_at).isoformat()}], "payment_id": str(p.id)}
 
-@router.post(
-    "/{payment_id}/reverse",
-    response_model=PaymentResponse,
-    summary="Reverse a payment",
-)
-async def reverse_payment(request: Request, payment_id: uuid.UUID) -> PaymentResponse:
-    raise _stub(request)
-
-
-@router.post(
-    "/batch-submit",
-    response_model=StubResponse,
-    summary="Batch submit approved claims for payment",
-)
-async def batch_submit(request: Request, payload: dict) -> StubResponse:
-    raise _stub(request)
+@router.post("/batch-submit", summary="Batch submit approved claims for payment")
+async def batch_submit(payload: dict, session: AsyncSession = Depends(get_db)) -> dict:
+    created = 0
+    for cid in payload.get("claim_ids", []):
+        claim = await session.get(Claim, uuid.UUID(str(cid)))
+        if claim and claim.decision == "approved":
+            session.add(Payment(claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=claim.approved_amount or claim.claimed_amount or 0, currency="USD", status="pending")); created += 1
+    await session.commit(); return {"created": created}

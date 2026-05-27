@@ -3,10 +3,12 @@ from .coverage import InNetworkCoverageRule
 from .medical_necessity import MedicalNecessityRule
 from .duplicate_billing import DuplicateBillingRule
 from .bundling import NCCIBundlingRule
+from .prior_authorization import PriorAuthRequiredRule
+from .experimental_procedure import ExperimentalProcedureRule
+from .frequency_limit import FrequencyLimitRule
+from .age_appropriateness import AgeAppropriatenessRule
 
 __all__ = [
-    "InNetworkCoverageRule",
-    "MedicalNecessityRule",
-    "DuplicateBillingRule",
-    "NCCIBundlingRule",
+    "InNetworkCoverageRule", "MedicalNecessityRule", "DuplicateBillingRule", "NCCIBundlingRule",
+    "PriorAuthRequiredRule", "ExperimentalProcedureRule", "FrequencyLimitRule", "AgeAppropriatenessRule",
 ]

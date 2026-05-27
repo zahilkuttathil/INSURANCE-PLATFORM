@@ -12,6 +12,11 @@ from ..base import Decision, Rule, RuleCategory, RuleResult
 
 
 class CoinsuranceRule(Rule):
+    """Split allowed amounts by plan coinsurance.
+
+    Source: Plan Summary of Benefits coinsurance provisions; ACA cost-sharing terminology.
+    """
+
     rule_id = "PAY-COINS-001"
     category = RuleCategory.PAYMENT
     priority = 60

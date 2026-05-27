@@ -1,0 +1,6 @@
+{
+  "scenario": "fraud_flag",
+  "indicator": "upcoding",
+  "claim_id": "FRAUD-1",
+  "synthetic": true
+}

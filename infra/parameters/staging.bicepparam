@@ -12,6 +12,10 @@ param postgresSku = {
 }
 
 param keyVaultPurgeProtection = true
+param enablePrivateEndpoints = false
+param enableFrontDoor = false
+param postgresBackupRetentionDays = 14
+param enableCosmosContinuousBackup = false
 
 param tags = {
   project: 'insurance-domain-fsi'

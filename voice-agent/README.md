@@ -1,34 +1,21 @@
-# Voice Agent (Phase 1)
+# Voice Agent
 
-Foundation for the platform's voice agent. WebSocket-first design backed by
-the Azure Speech SDK (stubbed in Phase 1 — see `azure_speech.py`).
+FastAPI WebSocket voice agent for transcribe → classify intent → invoke MCP in-process → respond. Azure Speech/TTS are used only when `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` are set; otherwise deterministic mocks run locally.
 
-## Run locally
+## Run
 
 ```powershell
+cd voice-agent
 pip install -r requirements.txt
-uvicorn voice_agent.main:app --reload --port 8080
+uvicorn main:app --reload --port 8080
+# from repo root also works with: uvicorn voice-agent.main:app --port 8080
 ```
 
-WebSocket: `ws://localhost:8080/ws/voice`
-
-Health: `GET /health`.
-
-## Env
-
-- `AZURE_SPEECH_KEY`
-- `AZURE_SPEECH_REGION`
-- `AZURE_SPEECH_VOICE` (default `en-US-AvaMultilingualNeural`)
-
-## Docker
+## Demo with wscat
 
 ```powershell
-docker build -t fsi-voice-agent voice-agent
-docker run -p 8080:8080 fsi-voice-agent
+npx wscat -c ws://localhost:8080/ws/voice
+> {"type":"utterance","text":"approve claim MP-0001 for 350 dollars"}
 ```
 
-## Notes
-
-Folder name `voice-agent` is hyphenated for filesystem readability; importable
-as `voice_agent` via the Dockerfile copy step and via `tests/conftest.py`
-sys.path manipulation in the test suite.
+The JSON response includes `transcript`, `intent`, `tool_result`, and `spoken_response`.

@@ -1,56 +1,136 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "name": "Insurance FSI Platform",
   "id": "insurance-fsi-platform",
-  "description": "Insurance Domain FSI Platform - claims analysis, policy search, actuarial projections, and underwriting automation across 10+ insurance domains.",
+  "description": "Copilot Studio plugin for MCP-backed insurance claims, policy, glossary, actuarial, and underwriting workflows.",
   "publisher": "Insurance FSI Squad",
-  "version": "1.0.0",
-  "icon": "https://example.com/icons/fsi-platform.png",
+  "version": "2.0.0",
+  "icon": "${FSI_AGENT_ICON_URL}",
   "endpoints": {
-    "mcp": "https://api.insurance-fsi.example.com/mcp",
-    "discover": "https://api.insurance-fsi.example.com/mcp/discover",
-    "health": "https://api.insurance-fsi.example.com/mcp/health"
+    "mcp": "${FSI_MCP_BASE_URL}/mcp",
+    "discover": "${FSI_MCP_BASE_URL}/mcp/discover",
+    "call": "${FSI_MCP_BASE_URL}/mcp/call",
+    "health": "${FSI_MCP_BASE_URL}/mcp/health"
   },
   "authentication": {
     "type": "oauth2",
-    "flow": "client_credentials",
-    "token_url": "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
+    "flow": "authorization_code",
+    "authorization_url": "https://login.microsoftonline.com/${AZURE_TENANT_ID}/oauth2/v2.0/authorize",
+    "token_url": "https://login.microsoftonline.com/${AZURE_TENANT_ID}/oauth2/v2.0/token",
     "scopes": [
-      "claims:read",
-      "claims:write",
-      "policies:read",
-      "sandbox:execute",
-      "payment:initiate"
-    ]
+      "claims.read",
+      "claims.write",
+      "policies.read",
+      "glossary.read",
+      "sandbox.execute",
+      "payments.write"
+    ],
+    "x_agent_type": "copilot"
   },
   "capabilities": [
     {
       "resource": "claims",
-      "description": "Insurance claims across 10+ domains.",
-      "tools": ["analyze", "payment", "list"]
+      "tools": [
+        "analyze",
+        "payment",
+        "list",
+        "extract",
+        "explain",
+        "fraud_score"
+      ]
     },
     {
       "resource": "policies",
-      "description": "Policy documents and coverage rules.",
-      "tools": ["search", "list"]
+      "tools": [
+        "search",
+        "list"
+      ]
     },
     {
       "resource": "glossary",
-      "description": "Insurance domain glossary.",
-      "tools": ["search"]
+      "tools": [
+        "search"
+      ]
     },
     {
       "resource": "sandbox",
-      "description": "ACA Sandbox actuarial projections.",
-      "tools": ["projection"]
+      "tools": [
+        "projection"
+      ]
     },
     {
       "resource": "applications",
-      "description": "Underwriting applications.",
-      "tools": ["list"]
+      "tools": [
+        "list"
+      ]
     }
   ],
-  "triggers": [],
+  "tools": [
+    {
+      "name": "analyze",
+      "resource": "claims",
+      "description": "Analyze a claim with RulesEngine citations",
+      "requires_confirmation": false
+    },
+    {
+      "name": "payment",
+      "resource": "claims",
+      "description": "Calculate and initiate claim payment",
+      "requires_confirmation": true
+    },
+    {
+      "name": "projection",
+      "resource": "sandbox",
+      "description": "Run Monte Carlo actuarial projection",
+      "requires_confirmation": true
+    },
+    {
+      "name": "search",
+      "resource": "policies/glossary",
+      "description": "Keyword search reference catalogs",
+      "requires_confirmation": false
+    },
+    {
+      "name": "list",
+      "resource": "claims/policies/applications",
+      "description": "List fixture-backed entities",
+      "requires_confirmation": false
+    },
+    {
+      "name": "extract",
+      "resource": "claims",
+      "description": "Extract structured fields from document text",
+      "requires_confirmation": false
+    },
+    {
+      "name": "explain",
+      "resource": "claims",
+      "description": "Generate claim decision explanation",
+      "requires_confirmation": false
+    },
+    {
+      "name": "fraud_score",
+      "resource": "claims",
+      "description": "Score fraud indicators",
+      "requires_confirmation": false
+    }
+  ],
+  "confirmation_prompts": {
+    "payment": "Confirm payment initiation before invoking claims/payment.",
+    "approve": "Confirm approval intent and claim ID before payment.",
+    "projection": "Confirm actuarial scenario and iteration count before sandbox/projection."
+  },
+  "error_handling": {
+    "retryable_statuses": [
+      429,
+      500,
+      502,
+      503,
+      504
+    ],
+    "max_retries": 2,
+    "user_safe_message": "The insurance platform tool failed. Check claim ID, permissions, and try again."
+  },
   "metadata": {
     "category": "Insurance / FSI",
     "supported_personas": [
@@ -59,6 +139,7 @@
       "actuary",
       "policy_holder",
       "broker"
-    ]
+    ],
+    "agent365_visibility": true
   }
 }

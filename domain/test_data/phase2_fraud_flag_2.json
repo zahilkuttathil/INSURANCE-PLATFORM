@@ -1,0 +1,6 @@
+{
+  "scenario": "fraud_flag",
+  "indicator": "unbundling",
+  "claim_id": "FRAUD-2",
+  "synthetic": true
+}

@@ -12,6 +12,11 @@ from ..base import Decision, Rule, RuleCategory, RuleResult
 
 
 class OutOfPocketMaxRule(Rule):
+    """Cap member cost sharing after the annual OOP maximum is met.
+
+    Source: ACA annual limitation on cost sharing and group plan Summary of Benefits.
+    """
+
     rule_id = "PAY-OOP-001"
     category = RuleCategory.PAYMENT
     priority = 70

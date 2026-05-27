@@ -1,0 +1,7 @@
+{
+  "scenario": "contestability",
+  "days_since_issue": 800,
+  "manner": "natural",
+  "expected": "allow",
+  "synthetic": true
+}

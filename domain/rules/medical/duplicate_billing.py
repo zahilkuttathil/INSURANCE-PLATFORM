@@ -14,7 +14,10 @@ from ..base import Decision, Rule, RuleCategory, RuleResult
 
 
 class DuplicateBillingRule(Rule):
-    """Deny when the same CPT+DOS appears more than once on a claim."""
+    """Deny when the same CPT+DOS appears more than once on a claim.
+
+    Source: CMS Medicare Claims Processing Manual duplicate-claim edits.
+    """
 
     rule_id = "MED-DUP-001"
     category = RuleCategory.DUPLICATE_BILLING

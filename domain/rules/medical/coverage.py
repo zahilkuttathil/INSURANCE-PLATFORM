@@ -12,7 +12,10 @@ from ..base import Decision, Rule, RuleCategory, RuleResult
 
 
 class InNetworkCoverageRule(Rule):
-    """Deny if the billing/rendering provider is out-of-network."""
+    """Deny if the billing/rendering provider is out-of-network.
+
+    Source: Member Certificate of Coverage network participation terms.
+    """
 
     rule_id = "MED-COV-001"
     category = RuleCategory.COVERAGE

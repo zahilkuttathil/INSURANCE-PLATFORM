@@ -1,0 +1,48 @@
+{
+  "scenario": "multi_rule",
+  "claim_id": "MULTI-3",
+  "member": {
+    "date_of_birth": "1990-01-01"
+  },
+  "diagnosis_codes": [
+    "Z00.00"
+  ],
+  "service_lines": [
+    {
+      "code": "99215",
+      "service_date": "2025-02-01",
+      "units": 25,
+      "billed_amount": {
+        "amount": "500",
+        "currency": "CAD"
+      }
+    },
+    {
+      "code": "70553",
+      "service_date": "2025-02-01",
+      "billed_amount": {
+        "amount": "1000",
+        "currency": "CAD"
+      }
+    },
+    {
+      "code": "45378",
+      "service_date": "2025-02-01",
+      "billed_amount": {
+        "amount": "800",
+        "currency": "CAD"
+      }
+    }
+  ],
+  "disclosed_fields": [
+    "name",
+    "diagnosis",
+    "full_record"
+  ],
+  "minimum_necessary_fields": [
+    "name",
+    "diagnosis"
+  ],
+  "expected_minimum_flags": 3,
+  "synthetic": true
+}

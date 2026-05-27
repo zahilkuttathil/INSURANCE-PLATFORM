@@ -19,7 +19,10 @@ CONTESTABILITY_WINDOW = timedelta(days=365 * 2)
 
 
 class ContestabilityRule(Rule):
-    """If date_of_death is within 2 years of policy_issue_date, mark for SIU review."""
+    """If date_of_death is within 2 years of policy_issue_date, mark for SIU review.
+
+    Source: Canadian Insurance Companies Act s.165 and common two-year contestability clauses.
+    """
 
     rule_id = "LIFE-CONTEST-001"
     category = RuleCategory.COMPLIANCE

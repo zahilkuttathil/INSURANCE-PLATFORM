@@ -21,3 +21,5 @@ python-multipart>=0.0.9
 structlog>=24.4.0
 # Used by the sibling `mcp` package which the api mounts under `/mcp`.
 jsonschema>=4.23.0
+
+greenlet>=3.0.0
