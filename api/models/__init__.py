@@ -16,6 +16,7 @@ from api.models.reference_code import ReferenceCode
 from api.models.rule import Rule
 from api.models.rule_execution import RuleExecution
 from api.models.underwriting_application import UnderwritingApplication
+from api.models.tenant import ApiKey, Tenant
 
 __all__ = [
     "Claim",
@@ -30,4 +31,6 @@ __all__ = [
     "Rule",
     "RuleExecution",
     "UnderwritingApplication",
+    "ApiKey",
+    "Tenant",
 ]

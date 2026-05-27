@@ -10,6 +10,7 @@ from api.models.claim import Claim
 from api.models.policy import Policy
 from api.routes.deps import get_db
 from api.schemas.policy import PolicyCreateRequest, PolicyResponse, PolicyUpdateRequest
+from api.middleware.tenant import get_current_tenant_id, require_same_tenant
 
 router = APIRouter(prefix="/api/policies", tags=["policies"])
 admin_router = APIRouter(prefix="/api/admin/policies", tags=["policies", "admin"])
@@ -18,18 +19,19 @@ async def _get_policy(session: AsyncSession, policy_id: uuid.UUID) -> Policy:
     policy = await session.get(Policy, policy_id)
     if policy is None:
         raise HTTPException(status_code=404, detail={"error":"not_found","detail":"Policy not found"})
+    require_same_tenant(getattr(policy, "tenant_id", None))
     return policy
 
 @router.get("", response_model=list[PolicyResponse], summary="List policies")
 async def list_policies(page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), domain: str | None = None, status_filter: str | None = Query(None, alias="status"), session: AsyncSession = Depends(get_db)) -> list[Policy]:
-    stmt = select(Policy)
+    stmt = select(Policy).where(Policy.tenant_id == get_current_tenant_id())
     if domain: stmt = stmt.where(Policy.domain == domain)
     if status_filter: stmt = stmt.where(Policy.status == status_filter)
     return list((await session.scalars(stmt.offset((page-1)*page_size).limit(page_size))).all())
 
 @router.post("", response_model=PolicyResponse, status_code=201, summary="Create policy")
 async def create_policy(payload: PolicyCreateRequest, session: AsyncSession = Depends(get_db)) -> Policy:
-    policy = Policy(**payload.model_dump())
+    policy = Policy(**payload.model_dump(), tenant_id=get_current_tenant_id())
     policy.coverage_details = {"limits": str(payload.coverage_limit or 0), "in_network_providers": ["Default Provider"]}
     session.add(policy); await session.commit(); await session.refresh(policy); return policy
 
@@ -63,14 +65,14 @@ async def validate_coverage(policy_id: uuid.UUID, payload: dict, session: AsyncS
 
 @router.get("/{policy_id}/claims", summary="Claims for policy")
 async def policy_claims(policy_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> dict:
-    await _get_policy(session, policy_id); rows = (await session.scalars(select(Claim).where(Claim.policy_id == policy_id))).all(); return {"items": [{"id": str(c.id), "claim_number": c.claim_number, "status": c.status} for c in rows], "total": len(rows)}
+    await _get_policy(session, policy_id); rows = (await session.scalars(select(Claim).where(Claim.policy_id == policy_id).where(Claim.tenant_id == get_current_tenant_id()))).all(); return {"items": [{"id": str(c.id), "claim_number": c.claim_number, "status": c.status} for c in rows], "total": len(rows)}
 
 @admin_router.post("/import", summary="Bulk import policies")
 async def import_policies(payload: list[dict], session: AsyncSession = Depends(get_db)) -> dict:
     created = 0
     for item in payload:
         if not item.get("policy_number"): continue
-        p = Policy(**{k:v for k,v in item.items() if hasattr(Policy, k)})
+        p = Policy(tenant_id=get_current_tenant_id(), **{k:v for k,v in item.items() if hasattr(Policy, k) and k != "tenant_id"})
         session.add(p); created += 1
     await session.commit(); return {"created": created}
 

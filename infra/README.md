@@ -161,3 +161,10 @@ scripts\offboard-tenant.ps1 -TenantId contoso-life -ResourceGroup fsi-prod-rg -C
 ## Hardened base images
 
 Hardened non-root base images live in `dockerfiles\base\python.Dockerfile` and `dockerfiles\base\node.Dockerfile`. The build workflow builds/scans these before downstream images; downstream services can later consume `FROM <acr>/base/python:<tag>` or `FROM <acr>/base/node:<tag>`.
+
+## Phase 5 GA launch additions
+
+- `release-v2.yml` publishes the `v2.0.0` GA release with SBOM, Sigstore signing, SLSA provenance, checksums, release notes, and App Insights annotations.
+- `deploy-prod.yml` now uses 1% → 10% → 50% → 100% canary stages with 10-minute metric gates (`error_rate < 0.5%`, `p95 < 500 ms`) through `scripts\canary-gate.ps1`.
+- `modules\multi_region.bicep` and `parameters\prod-multiregion.bicepparam` define Front Door multi-region routing for East US 2 and West Europe.
+- Tenant lifecycle, weekly tenant audit, monthly DR drill, daily cost anomaly detection, audit bundle generation, and launch-readiness gates are documented in the related workflows and runbooks.

@@ -1,0 +1,7 @@
+import { PortalShell } from '@/components/portal/PortalShell';
+import { MetricCard } from '@/components/portal/MetricCard';
+import { QuotaBar } from '@/components/portal/QuotaBar';
+import { UsageChart } from '@/components/portal/UsageChart';
+import { usageSummary } from '@/components/portal/portal-data';
+import { Card } from '@/components/ui/Card';
+export default function UsagePage() { return <PortalShell title="Usage dashboard" description="Track requests per day, top endpoints, quota burn, and error rate before launch."><div className="grid gap-4 md:grid-cols-3"><MetricCard label="Requests/day" value={usageSummary.requestsToday.toLocaleString()} detail="Current 24 hour window" /><MetricCard label="Error rate" value={`${usageSummary.errorRate}%`} detail="Critical + serious errors" /><MetricCard label="Quota used" value={`${usageSummary.quotaUsed}%`} detail="Pro monthly allowance" /></div><Card><h2 className="mb-3 text-xl font-semibold">Requests and errors</h2><UsageChart /></Card><Card><h2 className="mb-3 text-xl font-semibold">Top endpoints</h2><div className="space-y-4"><QuotaBar label="Monthly quota" value={usageSummary.quotaUsed} />{usageSummary.endpoints.map((endpoint) => <div key={endpoint.path} className="flex justify-between rounded-md bg-slate-50 p-3 text-sm"><span className="font-mono">{endpoint.path}</span><span>{endpoint.calls.toLocaleString()} calls · p95 {endpoint.p95}</span></div>)}</div></Card></PortalShell>; }

@@ -23,3 +23,10 @@ Set `FSI_MCP_BASE_URL`, `AZURE_TENANT_ID`, `FSI_MCP_AGENT_JWT`, OAuth client ID/
 1. Package `m365_manifest.json` with `copilot_manifest.json`.
 2. Upload through Teams Toolkit or the M365 admin center.
 3. Validate OAuth consent and run: “Analyze claim MP-0001.”
+
+## Phase 5 marketplace and publication
+
+- Installed marketplace manifests live in `agents/installed/*.json`.
+- CLI lifecycle: `python -m agents.marketplace.cli list|install|uninstall|verify`.
+- Publication adapters mock safely without credentials and publish to Copilot Studio, Foundry, and M365 when keys are configured.
+- Run all publication adapters with `scripts\publish-all-agents.ps1`.

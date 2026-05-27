@@ -20,6 +20,9 @@ from jsonschema import ValidationError
 
 # Side-effect: register all resources/tools at import time.
 import mcp.resources  # noqa: F401
+from agents.marketplace.manifest_loader import ManifestLoader
+from agents.marketplace.registry import get_registry as get_agent_registry
+from mcp.analytics.conversation_metrics import get_conversation_store
 from mcp.cost.tracker import CostTracker
 from mcp.evals.runner import EvalRunner
 from mcp.registry import all_resources, discover, get_resource, get_tool
@@ -147,6 +150,35 @@ async def mcp_run_eval(request: Request, payload: Dict[str, Any]) -> Dict[str, A
 async def mcp_cost_summary(request: Request, from_: str | None = Query(default=None, alias="from"), to: str | None = None, agent_id: str | None = None) -> Dict[str, Any]:
     _require_admin(request)
     return CostTracker().summary(from_ts=from_, to_ts=to, agent_id=agent_id)
+
+
+@router.get("/agents")
+@agent_only()
+async def mcp_list_agents(request: Request) -> Dict[str, Any]:
+    registry = get_agent_registry()
+    ManifestLoader().load_into_registry()
+    agents = registry.list()
+    return {"count": len(agents), "agents": agents}
+
+
+@router.post("/agents/{agent_id}/invoke")
+@agent_only()
+async def mcp_invoke_agent(agent_id: str, request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
+    registry = get_agent_registry()
+    ManifestLoader().load_into_registry()
+    try:
+        result = await registry.invoke(agent_id, payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"agent_id": agent_id, "result": result}
+
+
+@router.get("/analytics/conversations")
+@agent_only()
+async def mcp_conversation_analytics(request: Request, from_: str | None = Query(default=None, alias="from"), to: str | None = None) -> Dict[str, Any]:
+    _require_admin(request)
+    store = get_conversation_store()
+    return {"summary": store.summary(from_, to), "conversations": store.list(from_, to)}
 
 
 @router.get("/health")

@@ -11,13 +11,13 @@ test('full demo theater scenario 1 walkthrough', async ({ page }) => {
 });
 
 test('locale switch flow', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/dashboard');
   await page.getByLabel('Locale').selectOption('fr-CA');
   await expect(page.getByText('Assurance FSI')).toBeVisible();
 });
 
 test('dark-mode toggle persistence', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/dashboard');
   await page.getByLabel('Theme').selectOption('dark');
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.reload();
@@ -25,7 +25,7 @@ test('dark-mode toggle persistence', async ({ page }) => {
 });
 
 test('keyboard navigation through dashboard', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/dashboard');
   await expect(page.getByLabel('Search')).toBeVisible();
   await page.waitForTimeout(500);
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' })));
@@ -39,14 +39,14 @@ test('keyboard navigation through dashboard', async ({ page }) => {
 });
 
 test('cookie consent can be accepted', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/dashboard');
   await expect(page.getByLabel('Cookie consent')).toBeVisible();
   await page.getByRole('button', { name: 'Accept' }).click();
   await expect(page.getByLabel('Cookie consent')).toBeHidden();
 });
 
 test('PWA install prompt happens when browser supports beforeinstallprompt', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/dashboard');
   await page.waitForTimeout(500);
   await page.evaluate(() => {
     const event = new Event('beforeinstallprompt', { cancelable: true }) as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };

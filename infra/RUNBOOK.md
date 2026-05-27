@@ -179,3 +179,25 @@ scripts\error-budget.ps1 -AppInsightsAppId <app-id> -ApiKey <api-key>
 ```
 
 Pause non-emergency production changes when the monthly error budget is exhausted unless leadership approves an exception.
+
+## GA release
+
+1. Confirm launch-readiness workflow produced a signed-off JSON report.
+2. Create annotated tag `v2.0.0`; `release-v2.yml` builds images, publishes SBOM/provenance, signs images/checksums, creates the GitHub Release, annotates App Insights, and files release-note TODO issues.
+3. Run `deploy-prod.yml` with the GA image tag and watch the 1/10/50/100 canary gates.
+
+## Blue/green canary gates
+
+`deploy-prod.yml` holds each stage for 10 minutes and calls `scripts\canary-gate.ps1`. Any error rate above 0.5% or p95 latency above 500 ms fails the job and automatically routes 100% traffic to the previous revision.
+
+## Tenant lifecycle automation
+
+Use `tenant-onboard.yml` for new tenants, `tenant-offboard.yml` only after legal approval and grace period, and `tenant-audit.yml` weekly to find unusual usage or abuse patterns.
+
+## DR drills
+
+`dr-drill.yml` runs monthly against a non-production resource group. Attach the workflow artifact to `certifications\audit_evidence\soc2` and file issues for RTO/RPO misses.
+
+## Certifications
+
+Maintain SOC 2 Type II, ISO 27001:2022, HIPAA BAA, PCI DSS SAQ-D, and GDPR DPA evidence under `infra\certifications\audit_evidence`. Generate sanitized bundles with `scripts\generate-audit-bundle.ps1`.

@@ -34,3 +34,13 @@ We have mitigated the issue affecting `<capability>` and are monitoring recovery
 - What went poorly
 - Corrective actions with owners and due dates
 - Evidence links (alerts, deployments, traces, policy/compliance artifacts)
+
+## GA paging and communications addendum
+
+- Paging tree: primary on-call → secondary on-call → engineering manager → incident commander → executive sponsor.
+- SEV1: customer data loss, platform unavailable, active security incident. Page immediately; 15-minute updates.
+- SEV2: major tenant impact or SLO breach. Page business-hours plus on-call; 30-minute updates.
+- SEV3: degraded feature or isolated tenant impact. Triage in next support window.
+- SEV4: cosmetic/docs/non-urgent follow-up.
+
+Template: "We are investigating an issue affecting <scope>. Impact started at <UTC>. Next update by <UTC>." Rollback when canary gates fail, data integrity is uncertain, or error-budget burn exceeds policy.

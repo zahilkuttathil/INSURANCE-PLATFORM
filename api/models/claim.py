@@ -17,6 +17,7 @@ from api.models._mixins import GUID, JSONType, TimestampMixin, UUIDPrimaryKeyMix
 class Claim(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "claims"
 
+    tenant_id: Mapped[str] = mapped_column(String(64), default="default", nullable=False, index=True)
     claim_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     transaction_id: Mapped[Optional[str]] = mapped_column(String(64), index=True)
     domain: Mapped[str] = mapped_column(String(64), nullable=False, default="medical_professional")
@@ -47,6 +48,7 @@ class Claim(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     metadata_: Mapped[Optional[dict]] = mapped_column("metadata", JSONType)
 
     __table_args__ = (
+        Index("ix_claims_tenant_domain_status", "tenant_id", "domain", "status"),
         Index("ix_claims_domain_status", "domain", "status"),
         Index("ix_claims_received", "received_date"),
     )

@@ -89,3 +89,11 @@ docker run --rm -p 3000:3000 -e NEXT_PUBLIC_API_BASE_URL=/api fsi-frontend
 ```
 
 The image runs as a non-root user on port 3000 using Next's `standalone` output.
+
+## Phase 5 launch features
+
+- Customer portal: `/portal`, `/portal/keys`, `/portal/usage`, `/portal/billing`, `/portal/team`.
+- Tenant onboarding wizard: `/onboarding`.
+- Help center, contextual hints, support tickets, and chat fallback.
+- Public marketing routes: `/`, `/pricing`, `/security`, `/changelog`.
+- Lighthouse automation: `node scripts/lighthouse-ci.js`.

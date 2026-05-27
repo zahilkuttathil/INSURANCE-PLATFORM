@@ -65,7 +65,7 @@ async def extract_agent_identity(request: Request) -> Optional[AgentIdentity]:
             agent_type=AgentType.parse(payload.get("agent_type")),
             issuer=str(payload.get("iss", "")),
             scopes=str(payload.get("scope", "")).split(),
-            metadata={"token_exp": payload.get("exp")},
+            metadata={"token_exp": payload.get("exp"), "claims": payload},
         )
 
     agent_id = request.headers.get("X-Agent-ID")

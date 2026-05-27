@@ -17,6 +17,7 @@ from api.models._mixins import GUID, JSONType, TimestampMixin, UUIDPrimaryKeyMix
 class Payment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "payments"
 
+    tenant_id: Mapped[str] = mapped_column(String(64), default="default", nullable=False, index=True)
     claim_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), ForeignKey("claims.id", ondelete="RESTRICT"), nullable=False, index=True
     )
@@ -37,5 +38,6 @@ class Payment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     export_path: Mapped[Optional[str]] = mapped_column(String(1024))
 
     __table_args__ = (
+        Index("ix_payments_tenant_status_domain", "tenant_id", "status", "domain"),
         Index("ix_payments_status_domain", "status", "domain"),
     )

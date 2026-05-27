@@ -1,0 +1,8 @@
+{
+  "id": "medical-professional-agent",
+  "name": "Medical Professional Agent",
+  "description": "Assesses CMS-1500 professional medical claims with policy and coding context.",
+  "capabilities": ["medical_claim_review", "policy_explanation", "payment_guidance"],
+  "version": "2.0.0",
+  "publisher": "Insurance Domain FSI"
+}

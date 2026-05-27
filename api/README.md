@@ -124,3 +124,13 @@ approve/deny require `claims:write`; payment create/confirm/reverse require
 - Audit events for write operations are stored in `audit_logs`; search with `GET /api/audit/search` using an agent token with `audit:read`.
 - Deep readiness: `GET /health/deep`; startup gate: `GET /health/startup`.
 - Demo data: `python -m api.database.seed_demo --reset`.
+
+
+## Phase 5 Deployment & Launch
+
+- Versioning: `/api/*` remains latest and `/api/v1/*` is a backwards-compatible alias with OpenAPI v1 path entries.
+- Tenant management: `/api/admin/tenants` supports onboarding, updates, usage detail, suspension, and GDPR grace-period offboarding. Claims, policies, payments, and audit logs carry `tenant_id`.
+- Portal: `/api/portal/keys`, `/api/portal/usage`, plan quotas, and `/api/portal/openapi.json` support customer integrations.
+- Bulk and async jobs: `/api/claims/bulk`, agent-only `/api/payments/bulk`, `/api/admin/bulk-export`, and `/api/admin/jobs/{id}`.
+- Migration tooling: `python -m api.migrations.runner --source legacy.csv --dry-run` validates legacy CSV/JSON extracts.
+- Launch validation: `pytest tests\launch -q`; full validation: `python -m compileall api` then `pytest api\tests tests\integration tests\security tests\perf tests\launch -q`.

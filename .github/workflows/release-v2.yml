@@ -1,0 +1,148 @@
+name: release-v2
+
+on:
+  push:
+    tags:
+      - v2.0.0
+
+permissions:
+  contents: write
+  id-token: write
+  packages: write
+  issues: write
+  attestations: write
+
+concurrency:
+  group: release-v2-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+  VERSION: ${{ github.ref_name }}
+
+jobs:
+  build-sign-attest:
+    name: Build, sign, and attest ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            context: api
+            file: api/Dockerfile
+          - service: frontend
+            context: frontend
+            file: frontend/Dockerfile
+          - service: voice-agent
+            context: voice-agent
+            file: voice-agent/Dockerfile
+          - service: claims-function
+            context: api
+            file: api/Dockerfile.function
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Resolve registry and retention
+        run: |
+          test -n "$ACR_LOGIN_SERVER" || { echo '::error::Set ACR_LOGIN_SERVER repository variable'; exit 1; }
+          echo "ACR_NAME=${ACR_LOGIN_SERVER%%.*}" >> "$GITHUB_ENV"
+          az acr config retention update --registry "${ACR_LOGIN_SERVER%%.*}" --status enabled --days 30 --type UntaggedManifests || true
+      - uses: docker/setup-buildx-action@v3
+      - name: ACR login
+        run: az acr login --name "$ACR_NAME"
+      - name: Build and push semver images with SBOM/SLSA provenance
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.context }}
+          file: ./${{ matrix.file }}
+          push: true
+          tags: |
+            ${{ env.ACR_LOGIN_SERVER }}/${{ matrix.service }}:${{ env.VERSION }}
+            ${{ env.ACR_LOGIN_SERVER }}/${{ matrix.service }}:${{ github.sha }}
+            ${{ env.ACR_LOGIN_SERVER }}/${{ matrix.service }}:2.0
+            ${{ env.ACR_LOGIN_SERVER }}/${{ matrix.service }}:latest
+          cache-from: type=gha,scope=release-v2-${{ matrix.service }}
+          cache-to: type=gha,scope=release-v2-${{ matrix.service }},mode=max
+          provenance: mode=max
+          sbom: true
+      - uses: sigstore/cosign-installer@v3.7.0
+      - name: Sigstore keyless sign
+        env:
+          COSIGN_EXPERIMENTAL: 'true'
+        run: cosign sign --yes "${ACR_LOGIN_SERVER}/${{ matrix.service }}:${VERSION}"
+      - name: Generate SLSA L3 artifact attestation
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-name: ${{ env.ACR_LOGIN_SERVER }}/${{ matrix.service }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - name: Record digest artifact
+        run: |
+          mkdir -p release-artifacts
+          echo "${ACR_LOGIN_SERVER}/${{ matrix.service }}:${VERSION}@${{ steps.build.outputs.digest }}" > "release-artifacts/${{ matrix.service }}.digest.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-digest-${{ matrix.service }}
+          path: release-artifacts/*.txt
+
+  release-notes:
+    name: Release notes, checksums, and GitHub Release
+    runs-on: ubuntu-latest
+    needs: build-sign-attest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+      - name: Generate release notes from PR titles
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          previous=$(git describe --tags --abbrev=0 "${VERSION}^" 2>/dev/null || true)
+          range="${previous:+$previous..}${VERSION}"
+          echo "# Insurance Domain FSI Platform ${VERSION}" > release-notes.md
+          echo >> release-notes.md
+          if [ -n "$previous" ]; then
+            gh pr list --state merged --base main --search "merged:>=$(git log -1 --format=%cI "$previous")" --json title,number,url --jq '.[] | "- #\(.number) \(.title) (\(.url))"' >> release-notes.md
+          else
+            git log --merges --pretty='format:- %s (%h)' >> release-notes.md
+          fi
+          echo >> release-notes.md
+          echo "## Image digests" >> release-notes.md
+          find release-artifacts -name '*.digest.txt' -exec cat {} \; | sed 's/^/- /' >> release-notes.md
+      - uses: sigstore/cosign-installer@v3.7.0
+      - name: Checksums
+        run: |
+          tar -czf release-artifacts-${VERSION}.tgz release-artifacts release-notes.md
+          sha256sum release-artifacts-${VERSION}.tgz release-notes.md > checksums.txt
+          cosign sign-blob --yes checksums.txt --output-signature checksums.txt.sig --output-certificate checksums.txt.pem
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$VERSION" release-artifacts-${VERSION}.tgz checksums.txt checksums.txt.sig checksums.txt.pem --title "$VERSION" --notes-file release-notes.md --verify-tag
+      - name: Open follow-up issues from TODOs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          grep -nE 'TODO|FOLLOW-UP' release-notes.md | while IFS=: read -r line text; do
+            gh issue create --title "Release ${VERSION} follow-up: ${text:0:80}" --body "From release notes line ${line}: ${text}" --label "release-follow-up" || true
+          done
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Annotate App Insights release
+        run: |
+          az rest --method put --url "https://management.azure.com/subscriptions/${{ secrets.AZURE_SUBSCRIPTION_ID }}/resourceGroups/fsi-prod-rg/providers/microsoft.insights/components/fsi-prod-appi/Annotations?api-version=2015-05-01" --body "{\"AnnotationName\":\"GA release ${VERSION}\",\"EventTime\":\"$(date -u +%FT%TZ)\",\"Category\":\"Release\",\"Properties\":\"version=${VERSION};sha=${{ github.sha }}\"}" || true

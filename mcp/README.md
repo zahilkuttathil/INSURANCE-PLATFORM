@@ -37,6 +37,14 @@ python -m compileall mcp
 
 See `GUARDRAILS.md`, `EVALS.md`, and `COST.md`.
 
+## Phase 5 deployment and launch
+
+- Marketplace endpoints: `GET /mcp/agents` and `POST /mcp/agents/{id}/invoke`.
+- RAG hardening includes versioned index rollback, background reindex progress, health checks, and retrieval drift monitoring.
+- Model lifecycle modules track deployments, shadow candidate models, canary rollout gates, and one-command rollback.
+- Analytics and compliance modules provide conversation summaries, explainability records, human-review routing, and bias audits.
+- See `RUNBOOK.md` and `LAUNCH_NOTES_v2.0.md`.
+
 ## Phase 3 RAG, LLM, and observability
 
 - `mcp.rag` chunks reference/fixture documents, embeds with Azure OpenAI `text-embedding-3-small`, and falls back to deterministic hash embeddings when Azure config is absent.

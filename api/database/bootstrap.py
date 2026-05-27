@@ -10,6 +10,7 @@ from api.database.base import Base
 from api.database.session import get_engine
 import api.models  # noqa: F401
 import api.audit.logger  # noqa: F401
+import api.jobs.models  # noqa: F401
 from api.models.rule import Rule
 from api.models.reference_code import ReferenceCode
 

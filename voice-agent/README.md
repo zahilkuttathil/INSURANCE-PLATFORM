@@ -37,3 +37,10 @@ Streaming chat tokens are available at `/mcp/chat/ws` with `{ "session_id": "dem
 - `conversation_manager.py` tracks multi-turn state: intent → slot filling → confirmation → execution.
 - `barge_in.py` lets incoming user audio interrupt in-progress TTS playback.
 - `/ws/voice` ready events advertise `wake_word`, `barge_in`, and `conversation_manager` features.
+
+## Phase 5 production polish
+
+- `queue.py` adds per-agent priority queues so urgent claims jump the line.
+- `transcription_buffer.py` predicts punctuation and detects sentence boundaries.
+- `feedback.py` captures "did this answer your question?" responses for offline training.
+- `ssml.py` builds nuanced TTS with pacing, emphasis, and pauses.
