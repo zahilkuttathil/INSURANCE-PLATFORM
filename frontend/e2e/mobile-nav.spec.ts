@@ -1,0 +1,2 @@
+import { expect, test } from '@playwright/test';
+test('mobile bottom nav and drawer work at 375px', async ({ page }) => { await page.setViewportSize({ width: 375, height: 812 }); await page.goto('/dashboard'); await expect(page.getByTestId('bottom-nav')).toBeVisible(); await page.getByLabel('Open navigation menu').click(); await expect(page.getByRole('navigation', { name: /primary/i })).toBeVisible(); });
