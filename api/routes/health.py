@@ -9,6 +9,7 @@ from api.models.payment import Payment
 from api.models.policy import Policy
 from api.routes.deps import get_db
 from api.schemas.common import HealthResponse, VersionResponse
+from api.perf.middleware import timing_stats
 from api.security.agent_only import agent_only
 
 router = APIRouter(tags=["health"])
@@ -32,7 +33,7 @@ async def metrics(session: AsyncSession = Depends(get_db)) -> dict[str, object]:
     open_claims = int(await session.scalar(select(func.count()).select_from(Claim).where(Claim.status.in_(["received","adjudicated","needs_attention","reopened"]))) or 0)
     pending_payments = int(await session.scalar(select(func.count()).select_from(Payment).where(Payment.status == "pending")) or 0)
     policies = int(await session.scalar(select(func.count()).select_from(Policy).where(Policy.status == "active")) or 0)
-    return {"status":"ok", "open_claims":open_claims, "pending_payments":pending_payments, "active_policies":policies, "phase":"phase-2"}
+    return {"status":"ok", "open_claims":open_claims, "pending_payments":pending_payments, "active_policies":policies, "phase":"phase-3", "timing": timing_stats.snapshot()}
 
 @router.get("/api/whoami", summary="Echo the authenticated agent identity")
 @agent_only()

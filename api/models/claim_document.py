@@ -21,8 +21,11 @@ class ClaimDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     document_type: Mapped[Optional[str]] = mapped_column(String(64))
     file_name: Mapped[str] = mapped_column(String(255), nullable=False)
     mime_type: Mapped[Optional[str]] = mapped_column(String(120))
+    content_type: Mapped[Optional[str]] = mapped_column(String(120))
     size_bytes: Mapped[Optional[int]] = mapped_column(Integer)
+    sha256: Mapped[Optional[str]] = mapped_column(String(64))
     blob_url: Mapped[Optional[str]] = mapped_column(String(1024))
+    blob_path: Mapped[Optional[str]] = mapped_column(String(1024))
     blob_container: Mapped[Optional[str]] = mapped_column(String(255))
     cosmos_document_id: Mapped[Optional[str]] = mapped_column(String(255))
 

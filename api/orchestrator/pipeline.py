@@ -15,9 +15,9 @@ from api.models.claim import Claim
 from api.models.claim_document import ClaimDocument
 from api.models.document_needs_attention import DocumentNeedsAttention
 from api.models.payment import Payment
+from api.orchestrator.locks import get_lock_strategy
 from api.services.rules_runner import run_rules_for_claim
 
-_LOCKS: set[str] = set()
 DOMAIN_KEYWORDS = {
     "medical_professional": ["cpt", "provider", "office visit", "diagnosis", "99213"],
     "medical_institutional": ["facility", "revenue", "inpatient", "drg"],
@@ -50,9 +50,9 @@ class ClaimOrchestrator:
         existing = await self.session.scalar(select(Claim).where(Claim.transaction_id == ext_hash).limit(1))
         if existing:
             return OrchestratorResult(existing.id, existing.status, existing.decision, float(existing.confidence_score or 0), duplicate=True)
-        if ext_hash in _LOCKS:
+        lock = get_lock_strategy(self.session)
+        if not await lock.acquire(ext_hash):
             raise ValueError("claim is already being processed")
-        _LOCKS.add(ext_hash)
         try:
             text = str(claim_input.get("extracted_text") or claim_input.get("description") or "")
             domain, confidence = self._classify(text, str(claim_input.get("domain") or ""))
@@ -88,7 +88,7 @@ class ClaimOrchestrator:
                 payment_id = payment.id
             return OrchestratorResult(claim.id, claim.status, claim.decision, confidence, False, routed, payment_id)
         finally:
-            _LOCKS.discard(ext_hash)
+            await lock.release(ext_hash)
 
     def _submission_type(self, file_name: str) -> str:
         lower = file_name.lower()

@@ -2,9 +2,10 @@
 from __future__ import annotations
 import uuid
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from api.cache.decorators import cached
 from api.models.claim import Claim
 from api.models.policy import Policy
 from api.routes.deps import get_db
@@ -47,7 +48,8 @@ async def delete_policy(policy_id: uuid.UUID, session: AsyncSession = Depends(ge
     policy = await _get_policy(session, policy_id); policy.status = "cancelled"; await session.commit()
 
 @router.get("/{policy_id}/coverage", summary="Get coverage details")
-async def get_coverage(policy_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> dict:
+@cached(ttl=600, key_fn=lambda policy_id, **_: f"policy:coverage:{policy_id}")
+async def get_coverage(policy_id: uuid.UUID, response: Response, session: AsyncSession = Depends(get_db)) -> dict:
     p = await _get_policy(session, policy_id)
     return {"policy_id": str(p.id), "coverage_limit": str(p.coverage_limit or 0), "deductible": str(p.deductible or 0), "copay": str(p.copay or 0), "coinsurance": str(p.coinsurance or 0), "in_network_providers": (p.coverage_details or {}).get("in_network_providers", [])}
 

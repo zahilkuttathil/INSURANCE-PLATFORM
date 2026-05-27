@@ -15,6 +15,8 @@ def test_e2e_claim_lifecycle() -> None:
     claim = client.post("/api/claims", json={"claim_number":"E2E-CLM-"+uuid.uuid4().hex[:8],"domain":"medical_professional","policy_id":policy.json()["id"],"claimed_amount":"250.00","line_items":[{"code":"99213","billed_amount":"250.00"}]})
     assert claim.status_code == 201
     claim_id = claim.json()["id"]
+    uploaded = client.post(f"/api/claims/{claim_id}/documents", files={"file": ("e2e.txt", b"office visit CPT 99213", "text/plain")}, data={"document_type": "intake"})
+    assert uploaded.status_code == 201 and uploaded.json()["blob_path"]
     adjudicated = client.post(f"/api/claims/{claim_id}/adjudicate")
     assert adjudicated.status_code == 200
     approved = client.post(f"/api/claims/{claim_id}/approve", headers=headers, json={"reason":"payable","approved_amount":"200.00"})
