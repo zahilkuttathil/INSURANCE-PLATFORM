@@ -1,0 +1,16 @@
+{
+  "appTitle": "FSI Insurance Canada",
+  "dashboard": "Dashboard",
+  "lobs": "Lines of business",
+  "demo": "Demo theatre",
+  "search": "Search",
+  "shortcuts": "Keyboard shortcuts",
+  "cookieTitle": "Privacy controls",
+  "cookieBody": "Help improve the demo with privacy-conscious analytics. No PII is collected.",
+  "accept": "Accept",
+  "decline": "Decline",
+  "emptyClaims": "No claims match this view",
+  "emptyPolicies": "No policies yet",
+  "createClaim": "Create claim",
+  "refreshing": "Refreshing"
+}

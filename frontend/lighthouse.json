@@ -1,0 +1,16 @@
+{
+  "ci": {
+    "collect": {
+      "url": ["http://localhost:3000/", "http://localhost:3000/dashboard", "http://localhost:3000/lobs", "http://localhost:3000/demo", "http://localhost:3000/sandbox"],
+      "numberOfRuns": 1,
+      "settings": { "preset": "desktop", "onlyCategories": ["performance", "accessibility", "best-practices"] }
+    },
+    "assert": {
+      "assertions": {
+        "categories:accessibility": ["error", { "minScore": 0.95 }],
+        "categories:performance": ["warn", { "minScore": 0.75 }],
+        "first-contentful-paint": ["warn", { "maxNumericValue": 2500 }]
+      }
+    }
+  }
+}

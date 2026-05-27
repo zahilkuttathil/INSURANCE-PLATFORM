@@ -3,12 +3,17 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
+import { LocaleSwitcher } from '@/components/i18n/LocaleSwitcher';
+import { InstallPrompt } from '@/components/mobile/InstallPrompt';
+import { useAppI18n } from '@/lib/i18n/provider';
 
 interface HeaderProps {
   onMenuClick: () => void;
 }
 
 export function Header({ onMenuClick }: HeaderProps) {
+  const { t } = useAppI18n();
   return (
     <header
       className="
@@ -16,7 +21,7 @@ export function Header({ onMenuClick }: HeaderProps) {
         flex items-center justify-between
         h-14 sm:h-16
         px-3 sm:px-4 md:px-6
-        bg-white border-b border-slate-200
+        bg-white border-b border-slate-200 dark:bg-slate-950 dark:border-slate-800
         safe-top
       "
     >
@@ -57,13 +62,19 @@ export function Header({ onMenuClick }: HeaderProps) {
             priority
             className="h-6 w-6 rounded"
           />
-          <span className="text-sm sm:text-base md:text-lg font-semibold text-slate-900">
-            FSI Insurance
+          <span className="text-sm sm:text-base md:text-lg font-semibold text-slate-900 dark:text-white">
+            {t('appTitle')}
           </span>
         </Link>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
+        <input data-global-search aria-label={t('search')} placeholder={`${t('search')} /`} className="hidden h-10 w-40 rounded-md border border-slate-300 bg-white px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:block dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+        <div className="hidden sm:flex sm:items-center sm:gap-2">
+          <InstallPrompt />
+          <LocaleSwitcher />
+          <ThemeSwitcher />
+        </div>
         <NotificationCenter />
         <button
           type="button"

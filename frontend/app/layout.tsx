@@ -12,4 +12,4 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, statusBarStyle: 'default', title: 'FSI Insurance' },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, maximumScale: 5, themeColor: '#1f55f0', viewportFit: 'cover' };
-export default function RootLayout({ children }: { children: React.ReactNode }) { return <html lang="en" className="h-full"><body className="h-full"><AppProviders><MainLayout>{children}</MainLayout></AppProviders></body></html>; }
+export default function RootLayout({ children }: { children: React.ReactNode }) { return <html lang="en" className="h-full" suppressHydrationWarning><body className="h-full"><AppProviders><MainLayout>{children}</MainLayout></AppProviders></body></html>; }
