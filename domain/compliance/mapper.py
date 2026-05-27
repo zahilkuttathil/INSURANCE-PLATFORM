@@ -14,10 +14,12 @@ class ControlMapping:
 
 DEFAULT_RULE_MAPPINGS: dict[str, list[ControlMapping]] = {
     "OSFI-B20": [ControlMapping(ComplianceFramework.OSFI_B20, "Principle 3"), ControlMapping(ComplianceFramework.OSFI_B20, "Principle 4")],
+    "OSFI-B20-001": [ControlMapping(ComplianceFramework.OSFI_B20, "Principle 3"), ControlMapping(ComplianceFramework.OSFI_B20, "Principle 4")],
     "OSFI-B20-V1": [ControlMapping(ComplianceFramework.OSFI_B20, "Principle 3")],
     "OSFI-B20-V2": [ControlMapping(ComplianceFramework.OSFI_B20, "Principle 3"), ControlMapping(ComplianceFramework.OSFI_B20, "Principle 4")],
     "OSFI-B20-V3": [ControlMapping(ComplianceFramework.OSFI_B20, "Principle 2"), ControlMapping(ComplianceFramework.OSFI_B20, "Principle 3")],
     "HIPAA-MIN-001": [ControlMapping(ComplianceFramework.HIPAA, "164.502"), ControlMapping(ComplianceFramework.HIPAA, "164.514")],
+    "COMP-HIPAA-001": [ControlMapping(ComplianceFramework.HIPAA, "164.502"), ControlMapping(ComplianceFramework.HIPAA, "164.514")],
     "COMP-FWA-001": [ControlMapping(ComplianceFramework.NAIC_MODEL, "Market Conduct"), ControlMapping(ComplianceFramework.OSFI_E21, "E21-4")],
     "COMP-AML-001": [ControlMapping(ComplianceFramework.AML_KYC, "CDD"), ControlMapping(ComplianceFramework.AML_KYC, "EDD")],
     "COMP-GDPR-001": [ControlMapping(ComplianceFramework.GDPR, "Article 5"), ControlMapping(ComplianceFramework.GDPR, "Article 25")],
