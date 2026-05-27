@@ -29,11 +29,20 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_exc(request: Request, exc: RequestValidationError) -> JSONResponse:
+        def _json_safe(value):
+            if isinstance(value, dict):
+                return {k: _json_safe(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [_json_safe(v) for v in value]
+            if isinstance(value, BaseException):
+                return str(value)
+            return value
+
         return JSONResponse(
             status_code=422,
             content={
                 "error": "validation_error",
-                "detail": exc.errors(),
+                "detail": _json_safe(exc.errors()),
                 "correlation_id": _correlation_id(request),
             },
         )

@@ -8,16 +8,17 @@ from decimal import Decimal
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+from api.security.input_validation import SanitizedModel
 
 
-class UnderwritingAnalyzeRequest(BaseModel):
+class UnderwritingAnalyzeRequest(SanitizedModel):
     model_config = ConfigDict(extra="forbid")
     application_id: uuid.UUID
     document_ids: list[uuid.UUID] = Field(default_factory=list)
     notes: Optional[str] = None
 
 
-class UnderwritingDecisionRequest(BaseModel):
+class UnderwritingDecisionRequest(SanitizedModel):
     model_config = ConfigDict(extra="forbid")
     application_id: Optional[uuid.UUID] = None
     decision: str = Field(..., pattern="^(approve|decline|refer|postpone)$")

@@ -115,3 +115,12 @@ webhook POSTs signed with `X-Insurance-Signature-256: sha256=<hmac>`.
 Agent-only write operations use verified JWTs with issuer/audience checks. Claims
 approve/deny require `claims:write`; payment create/confirm/reverse require
 `payment:initiate`. `/api/whoami` returns the authenticated agent identity.
+
+## Phase 4 Quality & Demo Operations
+
+- Security headers are applied globally: HSTS, content-type nosniff, frame deny, referrer, permissions, and CSP. Route-specific overrides can be registered on `app.state.security_header_overrides`.
+- Rate limits use token buckets by IP + agent: 100 req/min default, 10 req/min auth paths, 1000 req/min read paths. Set per-route overrides on `app.state.rate_limit_overrides`; Redis can be introduced behind the same backend contract when `REDIS_URL` is configured.
+- Cookie-auth write flows require `GET /api/security/csrf-token` and the returned token in `X-CSRF-Token`.
+- Audit events for write operations are stored in `audit_logs`; search with `GET /api/audit/search` using an agent token with `audit:read`.
+- Deep readiness: `GET /health/deep`; startup gate: `GET /health/startup`.
+- Demo data: `python -m api.database.seed_demo --reset`.
