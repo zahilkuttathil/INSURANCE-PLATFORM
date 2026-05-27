@@ -1,4 +1,4 @@
-"""Voice Agent FastAPI app with end-to-end MCP invocation."""
+"""Voice Agent FastAPI app with simple and streaming MCP invocation."""
 from __future__ import annotations
 
 import importlib
@@ -20,13 +20,15 @@ def _load(module: str):
 _transcription = _load("transcription")
 _tts_mod = _load("tts")
 _intents = _load("intent_classifier")
+_streaming = _load("streaming")
 
 AzureSpeechAdapter = _transcription.AzureSpeechAdapter
 AzureTTSAdapter = _tts_mod.AzureTTSAdapter
 classify_intent = _intents.classify_intent
+VoiceStreamingProtocol = _streaming.VoiceStreamingProtocol
 
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Insurance FSI - Voice Agent", version="0.2.0")
+app = FastAPI(title="Insurance FSI - Voice Agent", version="0.3.0")
 _speech = AzureSpeechAdapter()
 _tts = AzureTTSAdapter()
 
@@ -54,11 +56,19 @@ def _spoken(tool_name: str, result: Dict[str, Any]) -> str:
         return f"The projected expected value is {payload.get('expected_value')} dollars."
     if tool_name == "search":
         return f"I found {len(payload.get('results', []))} relevant results."
+    if tool_name == "chat":
+        return payload.get("answer", "I answered the chat request.")[:240]
     if tool_name == "fraud_score":
         return f"The fraud score is {payload.get('score')} with {len(payload.get('indicators', []))} indicators."
     if tool_name == "explain":
         return payload.get("explanation", "I generated an explanation.")[:240]
     return f"The {tool_name} request completed."
+
+async def _handle_transcript(text: str, confidence: float = 1.0, language: str = "en-US") -> Dict[str, Any]:
+    intent = classify_intent(text)
+    tool_result = await _call_mcp(intent.resource, intent.tool, intent.arguments)
+    spoken = _spoken(intent.tool, tool_result)
+    return {"type": "transcription", "text": text, "confidence": confidence, "language": language, "intent": intent.__dict__, "tool_result": tool_result, "spoken_response": spoken}
 
 @app.get("/health")
 async def health() -> Dict[str, Any]:
@@ -67,8 +77,10 @@ async def health() -> Dict[str, Any]:
 @app.websocket("/ws/voice")
 async def voice_ws(websocket: WebSocket) -> None:
     await websocket.accept()
-    await websocket.send_text(json.dumps({"type": "ready", "speech_configured": _speech.configured}))
+    await websocket.send_text(json.dumps({"type": "ready", "speech_configured": _speech.configured, "protocols": ["simple", "streaming"]}))
     audio_buffer = bytearray()
+    mode = "simple"
+    stream = VoiceStreamingProtocol(_speech)
     try:
         while True:
             msg = await websocket.receive()
@@ -76,27 +88,55 @@ async def voice_ws(websocket: WebSocket) -> None:
                 break
             if msg.get("bytes") is not None:
                 audio = msg["bytes"]
-                audio_buffer.extend(audio)
-                await websocket.send_bytes(audio)
-                transcript = await _speech.transcribe(bytes(audio_buffer))
-                intent = classify_intent(transcript.text)
-                tool_result = await _call_mcp(intent.resource, intent.tool, intent.arguments)
-                spoken = _spoken(intent.tool, tool_result)
-                await websocket.send_text(json.dumps({"type": "transcription", "text": transcript.text, "confidence": transcript.confidence, "language": transcript.language, "intent": intent.__dict__, "tool_result": tool_result, "spoken_response": spoken}))
-                audio_buffer.clear()
+                if mode == "streaming":
+                    for event in await stream.receive_audio(audio):
+                        await websocket.send_text(json.dumps(event))
+                else:
+                    audio_buffer.extend(audio)
+                    await websocket.send_bytes(audio)
+                    transcript = await _speech.transcribe(bytes(audio_buffer))
+                    await websocket.send_text(json.dumps(await _handle_transcript(transcript.text, transcript.confidence, transcript.language)))
+                    audio_buffer.clear()
             elif msg.get("text") is not None:
                 try:
                     payload = json.loads(msg["text"])
                 except json.JSONDecodeError:
                     payload = {"type": "utterance", "text": msg["text"]}
-                if payload.get("type") in {"utterance", "utterance_end"}:
+                if payload.get("type") == "start" and payload.get("mode") == "streaming":
+                    mode = "streaming"
+                    await websocket.send_text(json.dumps({"type": "ack", "mode": mode}))
+                elif mode == "streaming" and payload.get("type") in {"audio", "audio_chunk"}:
+                    chunk = (payload.get("data") or "").encode("utf-8")
+                    for event in await stream.receive_audio(chunk, int(payload.get("silence_ms", 0))):
+                        if event["type"] == "final_transcript":
+                            final = await _handle_transcript(event["text"], event.get("confidence", 0.0), event.get("language", "en-US"))
+                            event.update({"intent": final["intent"], "tool_result": final["tool_result"], "spoken_response": final["spoken_response"]})
+                        await websocket.send_text(json.dumps(event))
+                elif mode == "streaming" and payload.get("type") in {"silence", "utterance_end"}:
+                    event = await stream.finalize()
+                    final = await _handle_transcript(event["text"], event.get("confidence", 0.0), event.get("language", "en-US"))
+                    event.update({"intent": final["intent"], "tool_result": final["tool_result"], "spoken_response": final["spoken_response"]})
+                    await websocket.send_text(json.dumps(event))
+                elif payload.get("type") in {"utterance", "utterance_end"}:
                     text = payload.get("text") or ""
-                    transcript = _transcription.TranscriptionResult(text=text, confidence=1.0)
-                    intent = classify_intent(transcript.text)
-                    tool_result = await _call_mcp(intent.resource, intent.tool, intent.arguments)
-                    spoken = _spoken(intent.tool, tool_result)
-                    await websocket.send_text(json.dumps({"type": "transcription", "text": transcript.text, "confidence": transcript.confidence, "language": transcript.language, "intent": intent.__dict__, "tool_result": tool_result, "spoken_response": spoken}))
+                    await websocket.send_text(json.dumps(await _handle_transcript(text)))
                 else:
                     await websocket.send_text(json.dumps({"type": "ack", "echo": payload}))
     except WebSocketDisconnect:
         logger.info("voice client disconnected")
+
+@app.websocket("/mcp/chat/ws")
+async def chat_ws(websocket: WebSocket) -> None:
+    await websocket.accept()
+    try:
+        while True:
+            payload = json.loads(await websocket.receive_text())
+            session_id = payload.get("session_id", "voice-chat")
+            message = payload.get("message", "")
+            result = await _call_mcp("claims", "chat", {"session_id": session_id, "message": message, "context": payload.get("context", {})})
+            answer = result.get("result", {}).get("answer", "") if result.get("status") == "ok" else result.get("error", "")
+            for token in answer.split():
+                await websocket.send_text(json.dumps({"type": "token", "text": token + " "}))
+            await websocket.send_text(json.dumps({"type": "done", "result": result}))
+    except WebSocketDisconnect:
+        logger.info("chat client disconnected")

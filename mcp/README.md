@@ -27,3 +27,11 @@ curl -H "X-Agent-ID: dev" -H "X-Agent-Type: copilot" -H "Content-Type: applicati
 pytest mcp/tests -q
 python -m compileall mcp
 ```
+
+## Phase 3 RAG, LLM, and observability
+
+- `mcp.rag` chunks reference/fixture documents, embeds with Azure OpenAI `text-embedding-3-small`, and falls back to deterministic hash embeddings when Azure config is absent.
+- `search`, `qa`, and `chat` use `RAGRetriever`; results keep `id`, `score`, `snippet`, and add `metadata.source_doc`, `metadata.chunk_index`, and `metadata.embedding_model`.
+- `LLM_PROVIDER=azure_openai|mock` selects the provider. Default `mock` is deterministic for tests; Azure uses `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_KEY`, and deployment env vars.
+- Tool calls are wrapped in OpenTelemetry-compatible spans. Without `OTEL_EXPORTER_OTLP_ENDPOINT`, tracing is no-op while structured Application Insights-friendly JSON logs are still emitted.
+- Rebuild the local index with `python -m mcp.rag.cli reindex`.

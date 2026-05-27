@@ -10,6 +10,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from jsonschema import Draft7Validator, ValidationError
 
+from mcp.observability.tracing import get_tracer
 from mcp.types import ResourceDescriptor, ToolDescriptor
 
 ToolInvoker = Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]
@@ -40,7 +41,13 @@ class Tool:
 
     async def invoke(self, args: Dict[str, Any]) -> Dict[str, Any]:
         self.validate(args)
-        return await self.invoker(args)
+        with get_tracer().span(f"mcp.tool.{self.name}", {"tool": self.name, "agent_only": self.agent_only, "tokens_in": len(str(args)), "tokens_out": 0}) as span:
+            result = await self.invoker(args)
+            try:
+                span.set_attribute("tokens_out", len(str(result)))
+            except Exception:
+                pass
+            return result
 
     def descriptor(self) -> ToolDescriptor:
         return ToolDescriptor(

@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import os
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, AsyncIterator, Optional
 
 @dataclass
 class TranscriptionResult:
@@ -42,3 +42,14 @@ class AzureSpeechAdapter:
         reason = str(getattr(result, "reason", ""))
         confidence = 0.9 if text and "RecognizedSpeech" in reason else (0.8 if text else 0.0)
         return TranscriptionResult(text=text, confidence=confidence)
+
+    async def transcribe_streaming(self, chunks: AsyncIterator[bytes]) -> AsyncIterator[TranscriptionResult]:
+        buffer = bytearray()
+        index = 0
+        async for chunk in chunks:
+            buffer.extend(chunk)
+            index += 1
+            if not self.configured and self.speech_client is None:
+                yield TranscriptionResult(text=f"partial transcript {index} ({len(buffer)} bytes)", confidence=0.1)
+        if buffer:
+            yield await self.transcribe(bytes(buffer))
