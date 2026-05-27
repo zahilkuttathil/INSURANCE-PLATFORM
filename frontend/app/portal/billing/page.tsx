@@ -1,0 +1,4 @@
+import { PortalShell } from '@/components/portal/PortalShell';
+import { QuotaBar } from '@/components/portal/QuotaBar';
+import { usageSummary } from '@/components/portal/portal-data';
+export default function BillingPage() { return <PortalShell title="Plan and billing" description="Stubbed billing summary; usage mirrors /api/portal/usage for launch demos."><section className="rounded-lg border bg-white p-5 shadow-sm"><h2 className="text-xl font-semibold">Pro plan</h2><p className="mt-2 text-slate-600">$2,500/month · 500K API calls · priority launch support · OSFI/HIPAA compliance templates.</p><div className="mt-5 max-w-xl"><QuotaBar label="Included API calls" value={usageSummary.quotaUsed} /></div><p className="mt-4 text-sm text-slate-500">Next invoice: {usageSummary.renewalDate} · Payment method ending in 4242</p></section></PortalShell>; }

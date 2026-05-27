@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MainLayout } from '@/components/layout/MainLayout';
 
 jest.mock('next/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => '/dashboard',
 }));
 
 describe('MainLayout', () => {

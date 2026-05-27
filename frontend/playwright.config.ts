@@ -6,5 +6,9 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://127.0.0.1:3000', trace: 'retain-on-failure' },
   webServer: { command: 'npm run dev -- --hostname 127.0.0.1 --port 3000', url: 'http://127.0.0.1:3000/dashboard', reuseExistingServer: true, timeout: 120_000, env: { NEXT_PUBLIC_USE_MSW: 'true' } },
-  projects: [ { name: 'chromium', use: { ...devices['Desktop Chrome'] } }, { name: 'webkit', use: { ...devices['Desktop Safari'] } } ],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ],
 });
