@@ -1,0 +1,8 @@
+version: v0.1
+testId: mcp-discover
+displayName: MCP discovery endpoint
+environmentVariables:
+  TARGET_URL: https://staging.example.com
+failureCriteria:
+  - percentile(response_time_ms, 95) > 700
+  - percentage(error) > 1

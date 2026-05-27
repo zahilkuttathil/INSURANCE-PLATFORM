@@ -1,0 +1,36 @@
+{
+  "version": "Notebook/1.0",
+  "fallbackResourceIds": [
+    "Azure Monitor"
+  ],
+  "items": [
+    {
+      "content": {
+        "json": "# api overview\nProduction workbook for Insurance Domain FSI Phase 4."
+      },
+      "type": 1
+    },
+    {
+      "content": {
+        "resourceType": "microsoft.insights/components",
+        "query": "requests | where timestamp > ago(24h) | summarize count(), failures=countif(success == false), p95=percentile(duration,95) by bin(timestamp, 1h)",
+        "title": "Request health",
+        "version": "KqlItem/1.0",
+        "queryType": 0,
+        "size": 0
+      },
+      "type": 3
+    },
+    {
+      "content": {
+        "resourceType": "microsoft.insights/components",
+        "query": "exceptions | where timestamp > ago(24h) | summarize count() by type, cloud_RoleName",
+        "title": "Exceptions by role",
+        "version": "KqlItem/1.0",
+        "queryType": 0,
+        "size": 0
+      },
+      "type": 3
+    }
+  ]
+}

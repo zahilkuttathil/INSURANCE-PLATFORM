@@ -1,0 +1,8 @@
+version: v0.1
+testId: adjudicate
+displayName: Claim adjudication API
+environmentVariables:
+  TARGET_URL: https://staging.example.com
+failureCriteria:
+  - percentile(response_time_ms, 95) > 1200
+  - percentage(error) > 1

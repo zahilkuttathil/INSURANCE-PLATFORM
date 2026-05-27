@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "displayName": "No public IP resources in production resource groups",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "metadata": { "category": "Network", "version": "1.0.0" },
+    "parameters": {
+      "environmentTag": { "type": "String", "defaultValue": "prod" }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          { "field": "type", "equals": "Microsoft.Network/publicIPAddresses" },
+          { "field": "tags.environment", "equals": "[parameters('environmentTag')]" }
+        ]
+      },
+      "then": { "effect": "deny" }
+    }
+  }
+}

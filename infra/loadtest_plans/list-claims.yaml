@@ -1,0 +1,10 @@
+version: v0.1
+testId: list-claims
+displayName: List claims API
+engineInstances: 1
+testPlan: list-claims.jmx
+environmentVariables:
+  TARGET_URL: https://staging.example.com
+failureCriteria:
+  - avg(response_time_ms) > 500
+  - percentage(error) > 1

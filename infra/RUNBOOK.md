@@ -126,3 +126,56 @@ sequenceDiagram
   SB-->>CF: dead letters after maxDeliveryCount=10
   SB->>SB: auto-forward DLQ to poison-messages in Standard/Premium
 ```
+
+## Phase 4 rollback workflow
+
+Use the manual rollback workflow when canary or post-deploy metrics regress:
+
+1. Open **Actions → rollback**.
+2. Select service (`api`, `frontend`, `voice-agent`, or `claims-function`).
+3. Enter the known-good revision label or revision name.
+4. The workflow activates the revision, routes 100% traffic, and validates health.
+
+## Secret rotation runbook
+
+1. Run `.github\workflows\rotate-secrets.yml` with `dry_run=true` and confirm planned resources.
+2. Run with `dry_run=false` during the approved rotation window.
+3. Verify Key Vault secret versions changed and Container Apps restarted.
+4. Confirm `/health`, claims ingestion, MCP discovery, and voice health.
+5. Attach workflow run and Key Vault version evidence to compliance records.
+
+For emergency JWT key rotation:
+
+```powershell
+scripts\rotate-jwt-keys.ps1 -KeyVaultName fsi-prod-kv -DualIssueDays 7
+```
+
+## Tenant onboarding
+
+```powershell
+scripts\onboard-tenant.ps1 -TenantId contoso-life -ResourceGroup fsi-prod-rg -SeedFile .\seed.json
+```
+
+Validation checklist:
+- Tenant Container Apps have `TENANT_ID` set.
+- Tenant Storage containers are private.
+- Cosmos tenant containers use partition key `/tenantId`.
+- Tenant Key Vault references resolve successfully.
+
+## Tenant offboarding
+
+1. Confirm legal hold and retention requirements.
+2. Export tenant data and upload evidence:
+   ```powershell
+   scripts\offboard-tenant.ps1 -TenantId contoso-life -ResourceGroup fsi-prod-rg -ConfirmPurge
+   ```
+3. Confirm tenant Container Apps and Cosmos containers are removed.
+4. Retain export and purge evidence according to GDPR and contractual retention.
+
+## Error budget review
+
+```powershell
+scripts\error-budget.ps1 -AppInsightsAppId <app-id> -ApiKey <api-key>
+```
+
+Pause non-emergency production changes when the monthly error budget is exhausted unless leadership approves an exception.

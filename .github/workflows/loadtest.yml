@@ -1,0 +1,64 @@
+name: loadtest
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Staging base URL'
+        required: true
+        type: string
+      regression_threshold:
+        description: 'Allowed regression percent'
+        required: false
+        default: '20'
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  RESOURCE_GROUP: fsi-staging-rg
+  LOAD_TEST_RESOURCE: fsi-staging-loadtest
+  BASELINE_P95_MS: '500'
+
+jobs:
+  run-load-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Install Azure Load Testing extension
+        run: az extension add --name load --yes
+      - name: Run plans against staging
+        shell: bash
+        env:
+          TARGET_URL: ${{ inputs.target_url || vars.STAGING_BASE_URL }}
+          THRESHOLD: ${{ inputs.regression_threshold || '20' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TARGET_URL:-}" ]; then echo '::error::target_url or STAGING_BASE_URL is required'; exit 1; fi
+          mkdir -p loadtest-results
+          worst=0
+          for plan in infra/loadtest_plans/*.yaml; do
+            name=$(basename "$plan" .yaml)
+            az load test-run create --load-test-resource "$LOAD_TEST_RESOURCE" --resource-group "$RESOURCE_GROUP" --test-id "$name" --test-plan "$plan" --env TARGET_URL="$TARGET_URL" --display-name "$name-${GITHUB_RUN_ID}" --output json > "loadtest-results/$name.json"
+            p95=$(jq -r '.testRunStatistics.responseTimePercentiles.p95 // 0' "loadtest-results/$name.json")
+            regression=$(python -c "baseline=float('$BASELINE_P95_MS'); current=float('$p95'); print(max(0, ((current-baseline)/baseline)*100))")
+            echo "$name p95=$p95 ms regression=$regression%"
+            worst=$(python -c "print(max(float('$worst'), float('$regression')))")
+          done
+          python -c "worst=float('$worst'); threshold=float('$THRESHOLD'); raise SystemExit(1 if worst > threshold else 0)"
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: loadtest-results
+          path: loadtest-results
+          retention-days: 30

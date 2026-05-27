@@ -1,0 +1,52 @@
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision_label:
+        description: 'Revision label or revision name to route to 100%'
+        required: true
+        type: string
+      service:
+        description: 'Container App service to roll back'
+        required: true
+        default: api
+        type: choice
+        options: [api, frontend, voice-agent, claims-function]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  RESOURCE_GROUP: fsi-prod-rg
+  ENV_NAME: prod
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Swap revision traffic
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="fsi-${ENV_NAME}-${{ inputs.service }}"
+          TARGET="${{ inputs.revision_label }}"
+          REVISION=$(az containerapp revision list -g "$RESOURCE_GROUP" -n "$APP" --query "[?labels.production=='$TARGET' || name=='$TARGET'].name | [0]" -o tsv)
+          if [ -z "$REVISION" ]; then REVISION="$TARGET"; fi
+          az containerapp revision activate -g "$RESOURCE_GROUP" -n "$APP" --revision "$REVISION"
+          az containerapp ingress traffic set -g "$RESOURCE_GROUP" -n "$APP" --revision-weight "$REVISION=100"
+      - name: Validate rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="fsi-${ENV_NAME}-${{ inputs.service }}"
+          FQDN=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)
+          if [ -n "$FQDN" ]; then curl -fsS "https://$FQDN/health" || curl -fsS "https://$FQDN/"; fi
