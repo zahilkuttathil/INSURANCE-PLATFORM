@@ -183,6 +183,7 @@ jobs:
           - service: claims-function
             smoke_target: none
     steps:
+      - uses: actions/checkout@v4
       - name: Azure login (OIDC)
         uses: azure/login@v2
         with:
@@ -224,58 +225,48 @@ jobs:
             sleep 15
           done
           exit 1
-      - name: Canary 10 percent
+      - name: Canary 1 percent with metric gate
+        shell: pwsh
         run: |
-          set -euo pipefail
-          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
-          RG="${{ needs.provision.outputs.resourceGroupName }}"
-          OLD="${{ steps.deploy_revision.outputs.previous }}"
-          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
-          if [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then
-            az containerapp ingress traffic set --name "$APP" --resource-group "$RG" --revision-weight "$OLD=90" "$NEW=10"
-          fi
-      - name: Health gate 10 percent
-        if: matrix.smoke_target != 'none'
-        env:
-          API_FQDN: ${{ needs.provision.outputs.apiFqdn }}
-          FRONTEND_FQDN: ${{ needs.provision.outputs.frontendFqdn }}
+          $app = "fsi-${{ env.ENV_NAME }}-${{ matrix.service }}"
+          $rg = "${{ needs.provision.outputs.resourceGroupName }}"
+          $old = "${{ steps.deploy_revision.outputs.previous }}"
+          $new = "${{ steps.deploy_revision.outputs.new_revision }}"
+          if ($old -and $old -ne $new) { az containerapp ingress traffic set --name $app --resource-group $rg --revision-weight "$old=99" "$new=1" }
+          Start-Sleep -Seconds 600
+          ./scripts/canary-gate.ps1 -AppInsightsName '${{ needs.provision.outputs.appInsightsName }}' -ResourceGroup $rg -ServiceName '${{ matrix.service }}' -WindowMinutes 10 -MaxErrorRatePercent 0.5 -MaxP95Ms 500
+      - name: Canary 10 percent with metric gate
+        shell: pwsh
         run: |
-          if [ "${{ matrix.smoke_target }}" = "api" ]; then url="https://${API_FQDN}/health"; else url="https://${FRONTEND_FQDN}/"; fi
-          curl -fsS "$url" >/dev/null
-      - name: Canary 50 percent
+          $app = "fsi-${{ env.ENV_NAME }}-${{ matrix.service }}"
+          $rg = "${{ needs.provision.outputs.resourceGroupName }}"
+          $old = "${{ steps.deploy_revision.outputs.previous }}"
+          $new = "${{ steps.deploy_revision.outputs.new_revision }}"
+          if ($old -and $old -ne $new) { az containerapp ingress traffic set --name $app --resource-group $rg --revision-weight "$old=90" "$new=10" }
+          Start-Sleep -Seconds 600
+          ./scripts/canary-gate.ps1 -AppInsightsName '${{ needs.provision.outputs.appInsightsName }}' -ResourceGroup $rg -ServiceName '${{ matrix.service }}' -WindowMinutes 10 -MaxErrorRatePercent 0.5 -MaxP95Ms 500
+      - name: Canary 50 percent with metric gate
+        shell: pwsh
         run: |
-          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
-          RG="${{ needs.provision.outputs.resourceGroupName }}"
-          OLD="${{ steps.deploy_revision.outputs.previous }}"
-          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
-          if [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then
-            az containerapp ingress traffic set --name "$APP" --resource-group "$RG" --revision-weight "$OLD=50" "$NEW=50"
-          fi
-      - name: Health gate 50 percent
-        if: matrix.smoke_target != 'none'
-        env:
-          API_FQDN: ${{ needs.provision.outputs.apiFqdn }}
-          FRONTEND_FQDN: ${{ needs.provision.outputs.frontendFqdn }}
+          $app = "fsi-${{ env.ENV_NAME }}-${{ matrix.service }}"
+          $rg = "${{ needs.provision.outputs.resourceGroupName }}"
+          $old = "${{ steps.deploy_revision.outputs.previous }}"
+          $new = "${{ steps.deploy_revision.outputs.new_revision }}"
+          if ($old -and $old -ne $new) { az containerapp ingress traffic set --name $app --resource-group $rg --revision-weight "$old=50" "$new=50" }
+          Start-Sleep -Seconds 600
+          ./scripts/canary-gate.ps1 -AppInsightsName '${{ needs.provision.outputs.appInsightsName }}' -ResourceGroup $rg -ServiceName '${{ matrix.service }}' -WindowMinutes 10 -MaxErrorRatePercent 0.5 -MaxP95Ms 500
+      - name: Promote 100 percent with final metric gate
+        shell: pwsh
         run: |
-          if [ "${{ matrix.smoke_target }}" = "api" ]; then url="https://${API_FQDN}/health"; else url="https://${FRONTEND_FQDN}/"; fi
-          curl -fsS "$url" >/dev/null
-      - name: Promote production label and route 100 percent
-        run: |
-          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
-          RG="${{ needs.provision.outputs.resourceGroupName }}"
-          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
-          az containerapp revision label add --name "$APP" --resource-group "$RG" --revision "$NEW" --label production --yes
-          az containerapp ingress traffic set --name "$APP" --resource-group "$RG" --revision-weight "$NEW=100"
-      - name: Soak then deactivate old revision
-        run: |
-          APP="fsi-${ENV_NAME}-${{ matrix.service }}"
-          RG="${{ needs.provision.outputs.resourceGroupName }}"
-          OLD="${{ steps.deploy_revision.outputs.previous }}"
-          NEW="${{ steps.deploy_revision.outputs.new_revision }}"
-          sleep 600
-          if [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then
-            az containerapp revision deactivate --name "$APP" --resource-group "$RG" --revision "$OLD"
-          fi
+          $app = "fsi-${{ env.ENV_NAME }}-${{ matrix.service }}"
+          $rg = "${{ needs.provision.outputs.resourceGroupName }}"
+          $old = "${{ steps.deploy_revision.outputs.previous }}"
+          $new = "${{ steps.deploy_revision.outputs.new_revision }}"
+          az containerapp revision label add --name $app --resource-group $rg --revision $new --label production --yes
+          az containerapp ingress traffic set --name $app --resource-group $rg --revision-weight "$new=100"
+          Start-Sleep -Seconds 600
+          ./scripts/canary-gate.ps1 -AppInsightsName '${{ needs.provision.outputs.appInsightsName }}' -ResourceGroup $rg -ServiceName '${{ matrix.service }}' -WindowMinutes 10 -MaxErrorRatePercent 0.5 -MaxP95Ms 500
+          if ($old -and $old -ne $new) { az containerapp revision deactivate --name $app --resource-group $rg --revision $old }
       - name: Roll back on failure
         if: failure()
         run: |
@@ -298,6 +289,7 @@ jobs:
     needs: [provision, blue-green-canary]
     if: always()
     steps:
+      - uses: actions/checkout@v4
       - name: Azure login (OIDC)
         uses: azure/login@v2
         with:

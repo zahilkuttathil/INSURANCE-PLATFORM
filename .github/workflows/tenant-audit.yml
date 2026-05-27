@@ -1,0 +1,33 @@
+name: tenant-audit
+
+on:
+  schedule:
+    - cron: '21 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: List active tenants and usage
+        run: |
+          az containerapp list -g fsi-prod-rg --query "[].{name:name,tenant:tags.tenantId,cpu:properties.template.containers[0].resources.cpu,memory:properties.template.containers[0].resources.memory}" -o json > tenant-usage.json
+          cat tenant-usage.json
+      - name: Flag abuse patterns
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          count=$(jq '[.[] | select(.tenant != null)] | length' tenant-usage.json)
+          high=$(jq -r '.[] | select((.cpu|tonumber? // 0) > 4) | .tenant' tenant-usage.json | sort -u)
+          if [ -n "$high" ]; then gh issue create --title "Tenant audit: possible abuse pattern" --body "High CPU allocation tenants: $high" --label "tenant-audit,ops"; fi
+          echo "Audited $count tenant-scoped apps."

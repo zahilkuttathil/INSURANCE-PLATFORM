@@ -46,7 +46,8 @@ services:
     working_dir: /workspace/mcp
     command: sh -c "pip install --no-cache-dir -r requirements.txt && python -m mcp"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       ENVIRONMENT: local
       API_URL: http://api:8000

@@ -105,6 +105,33 @@ resource queueResources 'Microsoft.Storage/storageAccounts/queueServices/queues@
   properties: {}
 }]
 
+resource lifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05-01' = {
+  parent: storage
+  name: 'default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          name: 'hot-to-cool-to-archive'
+          enabled: true
+          type: 'Lifecycle'
+          definition: {
+            filters: {
+              blobTypes: [ 'blockBlob' ]
+            }
+            actions: {
+              baseBlob: {
+                tierToCool: { daysAfterModificationGreaterThan: 90 }
+                tierToArchive: { daysAfterModificationGreaterThan: 365 }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+
 var blobContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 var queueContributorRoleId = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
 

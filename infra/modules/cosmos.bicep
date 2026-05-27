@@ -42,6 +42,12 @@ param enableContinuousBackup bool = false
 @description('Additional Cosmos DB account locations for read replicas/failover. Each item: { locationName, failoverPriority, isZoneRedundant }.')
 param geoReplicaLocations array = []
 
+@description('TTL in seconds for cold operational documents. Default is 180 days; set -1 to disable expiration.')
+param coldDataTtlSeconds int = 15552000
+
+@description('Analytical storage TTL in seconds for archived cold data. -1 keeps analytical copies indefinitely.')
+param analyticalStorageTtlSeconds int = -1
+
 var cosmosAccountName = toLower('${prefix}-${env}-cosmos-${uniqueString(resourceGroup().id)}')
 
 resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
@@ -85,6 +91,7 @@ resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
     publicNetworkAccess: 'Enabled'
     disableLocalAuth: false
     minimalTlsVersion: 'Tls12'
+    analyticalStorageConfiguration: { schemaType: 'WellDefined' }
   }
 }
 
@@ -108,6 +115,8 @@ resource cosmosContainers 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/co
         paths: [ c.partitionKey ]
         kind: 'Hash'
       }
+      defaultTtl: coldDataTtlSeconds
+      analyticalStorageTtl: analyticalStorageTtlSeconds
       indexingPolicy: {
         indexingMode: 'consistent'
         automatic: true
