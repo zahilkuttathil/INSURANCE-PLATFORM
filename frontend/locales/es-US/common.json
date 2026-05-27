@@ -1,0 +1,16 @@
+{
+  "appTitle": "Seguro FSI",
+  "dashboard": "Panel",
+  "lobs": "Líneas de negocio",
+  "demo": "Teatro de demostración",
+  "search": "Buscar",
+  "shortcuts": "Atajos de teclado",
+  "cookieTitle": "Controles de privacidad",
+  "cookieBody": "Ayúdanos a mejorar la demo con analítica cuidadosa de privacidad. No se recopila información personal.",
+  "accept": "Aceptar",
+  "decline": "Rechazar",
+  "emptyClaims": "No hay reclamos para esta vista",
+  "emptyPolicies": "Aún no hay pólizas",
+  "createClaim": "Crear reclamo",
+  "refreshing": "Actualizando"
+}

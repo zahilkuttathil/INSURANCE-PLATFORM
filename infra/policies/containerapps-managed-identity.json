@@ -1,0 +1,17 @@
+{
+  "properties": {
+    "displayName": "All Container Apps must use managed identity",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "metadata": { "category": "Container Apps", "version": "1.0.0" },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          { "field": "type", "equals": "Microsoft.App/containerApps" },
+          { "field": "identity.type", "exists": false }
+        ]
+      },
+      "then": { "effect": "deny" }
+    }
+  }
+}

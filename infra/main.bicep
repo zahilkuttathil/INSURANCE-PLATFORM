@@ -76,6 +76,23 @@ param budgetContactEmails array = [
   'ops-team@example.com'
 ]
 
+@description('Alert email receivers for production action groups. Each item: { name, emailAddress, useCommonAlertSchema }.')
+param alertEmailReceivers array = []
+
+@description('PagerDuty Events API webhook URL for alert action group. Empty disables PagerDuty notifications.')
+@secure()
+param pagerDutyWebhookUrl string = ''
+
+@description('Microsoft Teams incoming webhook URL for alert action group. Empty disables Teams notifications.')
+@secure()
+param teamsWebhookUrl string = ''
+
+@description('Enable Azure Load Testing resource and plan storage.')
+param enableLoadTesting bool = false
+
+@description('Tenant definitions to provision through modules/tenants.bicep. Each item requires tenantId and can override images/services.')
+param tenantDefinitions array = []
+
 var rgName = '${prefix}-${env}-rg'
 var appServices = [
   'api'
@@ -158,6 +175,22 @@ module monitoring 'modules/monitoring.bicep' = {
     env: env
     location: location
     tags: tags
+  }
+}
+
+module alerts 'modules/alerts.bicep' = {
+  scope: rg
+  name: 'alerts'
+  params: {
+    prefix: prefix
+    env: env
+    location: location
+    tags: tags
+    logAnalyticsWorkspaceId: monitoring.outputs.logAnalyticsId
+    appInsightsId: monitoring.outputs.appInsightsId
+    emailReceivers: alertEmailReceivers
+    pagerDutyWebhookUrl: pagerDutyWebhookUrl
+    teamsWebhookUrl: teamsWebhookUrl
   }
 }
 
@@ -311,6 +344,19 @@ module monthlyBudget 'modules/budgets.bicep' = {
     env: env
     amount: monthlyBudgetAmount
     contactEmails: budgetContactEmails
+  }
+}
+
+module loadTest 'modules/loadtest.bicep' = if (enableLoadTesting) {
+  scope: rg
+  name: 'loadtest'
+  params: {
+    prefix: prefix
+    env: env
+    location: location
+    tags: tags
+    appInsightsId: monitoring.outputs.appInsightsId
+    storageAccountName: storage.outputs.storageAccountName
   }
 }
 
@@ -505,6 +551,43 @@ module voiceAgentApp 'modules/containerapps.bicep' = {
   }
 }
 
+module tenantApps 'modules/tenants.bicep' = [for (tenant, i) in tenantDefinitions: {
+  scope: rg
+  name: 'tenant-${i}'
+  params: {
+    tenantId: tenant.tenantId
+    prefix: prefix
+    env: env
+    location: location
+    tags: tags
+    containerAppsEnvironmentId: apiApp.outputs.environmentId
+    acrLoginServer: acr.outputs.acrLoginServer
+    userAssignedIdentityId: identity.outputs.identities.api.identityId
+    keyVaultUri: keyVault.outputs.keyVaultUri
+    storageAccountName: storage.outputs.storageAccountName
+    cosmosAccountName: cosmos.outputs.cosmosAccountName
+    cosmosDatabaseName: cosmos.outputs.cosmosDatabaseName
+    images: tenant.?images ?? {
+      api: images.api
+      claimsFunction: images.claimsFunction
+    }
+    services: tenant.?services ?? [
+      {
+        name: 'api'
+        imageKey: 'api'
+        targetPort: 8000
+        external: false
+      }
+      {
+        name: 'claims-function'
+        imageKey: 'claimsFunction'
+        targetPort: 80
+        external: false
+      }
+    ]
+  }
+}]
+
 module frontDoor 'modules/frontdoor.bicep' = if (enableFrontDoor) {
   scope: rg
   name: 'frontdoor'
@@ -537,3 +620,5 @@ output frontendIdentityClientId string = identity.outputs.identities.frontend.cl
 output claimsFunctionIdentityClientId string = identity.outputs.identities['claims-function'].clientId
 output voiceAgentIdentityClientId string = identity.outputs.identities['voice-agent'].clientId
 output frontDoorEndpointHostName string = enableFrontDoor ? frontDoor!.outputs.frontDoorEndpointHostName : ''
+output alertActionGroupId string = alerts.outputs.actionGroupId
+output loadTestName string = enableLoadTesting ? loadTest!.outputs.loadTestName : ''

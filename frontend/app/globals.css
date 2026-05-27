@@ -3,9 +3,35 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --color-bg: 248 250 252;
+    --color-fg: 15 23 42;
+    --color-surface: 255 255 255;
+    --color-brand: 31 85 240;
+    --color-ring: 29 78 216;
+  }
+
+  .dark {
+    --color-bg: 2 6 23;
+    --color-fg: 248 250 252;
+    --color-surface: 15 23 42;
+    --color-brand: 96 165 250;
+    --color-ring: 147 197 253;
+  }
+
+  .high-contrast {
+    --color-bg: 0 0 0;
+    --color-fg: 255 255 255;
+    --color-surface: 0 0 0;
+    --color-brand: 255 221 0;
+    --color-ring: 255 221 0;
+  }
+
   html,
   body {
     @apply h-full bg-slate-50 text-slate-900 antialiased;
+    background: rgb(var(--color-bg));
+    color: rgb(var(--color-fg));
   }
 
   body {
@@ -32,6 +58,15 @@
   select,
   textarea {
     @apply min-h-tap text-base;
+  }
+
+  :focus-visible {
+    outline: 3px solid rgb(var(--color-ring));
+    outline-offset: 3px;
+  }
+
+  .high-contrast * {
+    border-color: rgb(var(--color-fg)) !important;
   }
 }
 

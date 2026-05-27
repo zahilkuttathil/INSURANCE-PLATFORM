@@ -1,0 +1,8 @@
+version: v0.1
+testId: voice-WS-concurrent
+displayName: Concurrent voice WebSocket setup
+environmentVariables:
+  TARGET_URL: https://staging.example.com
+failureCriteria:
+  - percentile(response_time_ms, 95) > 1500
+  - percentage(error) > 2

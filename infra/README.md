@@ -129,3 +129,35 @@ az deployment sub what-if `
   --parameters postgresAdminPassword=$env:POSTGRES_ADMIN_PASSWORD `
   --no-pretty-print
 ```
+
+## Phase 4 production readiness
+
+Phase 4 adds production launch controls and demo-quality operations:
+
+- `PROD_READINESS.md` tracks the 80-point readiness checklist across SLA, runbooks, monitoring, alerting, secret rotation, backup/DR, patching, incidents, on-call, and postmortems.
+- `scripts\prod-readiness-check.ps1` automates evidence checks for alert receivers, Key Vault soft-delete/purge protection, backups, Cosmos continuous backup, Storage hardening, and Container App identities.
+- `SLOs.md` defines 99.9% API availability, p95 API latency < 500 ms, 5-minute time-to-acknowledge, and 1-hour MTTR.
+- Workbooks in `workbooks\` cover API overview, voice performance, MCP traces, fraud detections, and SLA compliance.
+
+## Multi-tenant isolation
+
+`modules\tenants.bicep` provisions tenant-aware Container Apps with `TENANT_ID`, segregated Key Vault references, per-tenant private Storage containers, and per-tenant Cosmos containers partitioned by `/tenantId`. Use `parameters\tenant-template.bicepparam` as a starting point, or run:
+
+```powershell
+scripts\onboard-tenant.ps1 -TenantId contoso-life -ResourceGroup fsi-prod-rg
+scripts\offboard-tenant.ps1 -TenantId contoso-life -ResourceGroup fsi-prod-rg -ConfirmPurge
+```
+
+## Secret rotation and change freeze
+
+- `.github\workflows\rotate-secrets.yml` rotates Postgres, Cosmos, SAS signing, and JWT keys monthly with dry-run support.
+- `.github\workflows\deploy-prod.yml` checks `CHANGE_FREEZE_UNTIL` before production deploys and annotates Application Insights at deploy start/completion.
+- `.github\workflows\rollback.yml` manually routes traffic to a specified Container App revision or label and validates health.
+
+## Load testing
+
+`modules\loadtest.bicep` deploys Azure Load Testing and a `loadtest-plans` container. `.github\workflows\loadtest.yml` runs weekly or manually against staging, uploads results, and fails when p95 regression exceeds 20% from baseline. Plans live in `loadtest_plans\`.
+
+## Hardened base images
+
+Hardened non-root base images live in `dockerfiles\base\python.Dockerfile` and `dockerfiles\base\node.Dockerfile`. The build workflow builds/scans these before downstream images; downstream services can later consume `FROM <acr>/base/python:<tag>` or `FROM <acr>/base/node:<tag>`.

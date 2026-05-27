@@ -16,6 +16,7 @@ param enablePrivateEndpoints = false
 param enableFrontDoor = false
 param postgresBackupRetentionDays = 14
 param enableCosmosContinuousBackup = false
+param enableLoadTesting = true
 param budgetContactEmails = [
   'ops-team@example.com'
 ]

@@ -1,19 +1,25 @@
-# Compliance checklist
+# Compliance attestations
 
-| Control area | SOC 2 | ISO 27001 | Platform evidence |
-|---|---|---|---|
-| Access control | CC6.1, CC6.2 | A.5.15, A.5.16 | Per-service managed identities, least-privilege RBAC, OIDC deployments, Key Vault references. |
-| Change management | CC8.1 | A.8.32 | Build quality gate, Bicep validation, PSRule, environment approvals, release tags. |
-| Logging and monitoring | CC7.2, CC7.3 | A.8.15, A.8.16 | Log Analytics, Application Insights, subscription audit logs retained 365 days for security events. |
-| Availability | CC7.1 | A.5.30, A.8.14 | KEDA autoscale, Container Apps zone redundancy in prod, DR replicas, backup retention. |
-| Incident response | CC7.4, CC7.5 | A.5.24-A.5.28 | Runbook rollback, DR failover, chaos scenarios, alert-driven triage. |
-| Data protection | CC6.7 | A.8.24 | TLS 1.2+, private endpoints for prod, storage RAGRS, Cosmos/Postgres backup policy. |
-| Vendor/cloud governance | CC9.2 | A.5.19, A.5.23 | Azure Policy audit assignments for storage networking, Key Vault soft-delete, identity, CMK posture. |
-| Cost governance | CC3.2 | A.5.31 | Monthly Azure Budgets by environment and consumption export script. |
+## Control mapping
 
-## Evidence collection
+| Control | Azure Policy / automation | Evidence source |
+|---|---|---|
+| Container Apps use managed identity | Custom policy: `containerapps-managed-identity.json`; Bicep UAMI assignment | `az policy state summarize`, Bicep deployments |
+| No public IPs in prod resource group | Custom policy: `no-public-ip-prod.json`; private endpoints enabled in prod params | Policy compliance, network inventory |
+| Key Vault soft-delete/purge protection | Built-in/custom Key Vault policies; `keyvault.bicep` | Prod readiness script, policy state |
+| Least-privilege access | Managed identity role assignments | RBAC export |
+| Logging and monitoring | Diagnostic settings in data modules and audit logs | Log Analytics, App Insights workbooks |
+| Change management | GitHub Actions build/deploy gates, change freeze variable | Workflow run history |
+| Vulnerability management | Trivy, pip-audit, npm audit, SBOM, signing | Build artifacts and release attestations |
+| Backup and DR | Backup module, geo-replication module, runbook drills | Restore drill records, `prod-readiness-check.ps1` |
+| Tenant isolation | `tenants.bicep`, per-tenant storage/Cosmos containers, `TENANT_ID` env | Onboarding logs and tenant resource tags |
+| Secret rotation | Monthly rotation workflow and JWT key script | Key Vault secret versions, workflow runs |
 
-- Export policy compliance: `az policy state summarize`
-- Export audit logs: Log Analytics `AzureActivity | where CategoryValue in ('Security','Policy')`
-- Export costs: `scripts\cost-report.ps1 -OutputPath cost-report.csv`
-- Release evidence: tag-triggered `release.yml` run and GitHub Release changelog.
+## Quarterly evidence bundle
+Run:
+
+```powershell
+scripts\compliance-report.ps1 -ResourceGroup fsi-prod-rg -WorkspaceName fsi-prod-law -KeyVaultName fsi-prod-kv -OutputPath compliance-quarterly.md
+```
+
+If `pandoc` is installed, the script can also produce a PDF using `-Pdf`.

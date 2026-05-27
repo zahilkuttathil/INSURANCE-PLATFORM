@@ -8,9 +8,10 @@ from decimal import Decimal
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+from api.security.input_validation import SanitizedModel
 
 
-class PolicyBase(BaseModel):
+class PolicyBase(SanitizedModel):
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     policy_number: str = Field(..., min_length=1, max_length=64)
@@ -33,7 +34,7 @@ class PolicyCreateRequest(PolicyBase):
     pass
 
 
-class PolicyUpdateRequest(BaseModel):
+class PolicyUpdateRequest(SanitizedModel):
     model_config = ConfigDict(extra="forbid")
     status: Optional[str] = None
     plan_type: Optional[str] = None

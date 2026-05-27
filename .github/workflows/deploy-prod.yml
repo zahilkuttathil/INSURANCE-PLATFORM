@@ -29,13 +29,22 @@ env:
 
 jobs:
   guard:
-    name: Confirm input
+    name: Confirm input and change freeze
     runs-on: ubuntu-latest
     steps:
       - run: |
           if [ '${{ inputs.confirm }}' != 'deploy-prod' ]; then
             echo '::error::Confirmation string did not match deploy-prod'
             exit 1
+          fi
+          freeze='${{ vars.CHANGE_FREEZE_UNTIL }}'
+          if [ -n "$freeze" ]; then
+            now=$(date -u +%s)
+            until=$(date -u -d "$freeze" +%s 2>/dev/null || echo 0)
+            if [ "$until" -gt "$now" ]; then
+              echo "::error::Production change freeze active until $freeze"
+              exit 1
+            fi
           fi
 
   provision:
@@ -49,6 +58,7 @@ jobs:
       resourceGroupName: ${{ steps.outs.outputs.resourceGroupName }}
       apiFqdn: ${{ steps.outs.outputs.apiFqdn }}
       frontendFqdn: ${{ steps.outs.outputs.frontendFqdn }}
+      appInsightsName: ${{ steps.outs.outputs.appInsightsName }}
     steps:
       - uses: actions/checkout@v4
       - name: Azure login (OIDC)
@@ -57,6 +67,10 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Annotate deployment start
+        run: |
+          set -euo pipefail
+          az rest --method put --url "https://management.azure.com/subscriptions/${{ secrets.AZURE_SUBSCRIPTION_ID }}/resourceGroups/fsi-prod-rg/providers/microsoft.insights/components/fsi-prod-appi/Annotations?api-version=2015-05-01" --body "{\"AnnotationName\":\"deploy-prod start ${{ github.sha }}\",\"EventTime\":\"$(date -u +%FT%TZ)\",\"Category\":\"Deployment\",\"Properties\":\"workflow=${{ github.run_id }};actor=${{ github.actor }}\"}" || true
       - name: Bicep what-if
         env:
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD_PROD }}
@@ -87,6 +101,7 @@ jobs:
           echo "resourceGroupName=$(jq -r '.properties.outputs.resourceGroupName.value' deployment.json)" >> "$GITHUB_OUTPUT"
           echo "apiFqdn=$(jq -r '.properties.outputs.apiFqdn.value' deployment.json)" >> "$GITHUB_OUTPUT"
           echo "frontendFqdn=$(jq -r '.properties.outputs.frontendFqdn.value' deployment.json)" >> "$GITHUB_OUTPUT"
+          echo "appInsightsName=$(jq -r '.properties.outputs.appInsightsName.value' deployment.json)" >> "$GITHUB_OUTPUT"
 
   build-and-push:
     name: Build and push ${{ matrix.service }}
@@ -135,6 +150,21 @@ jobs:
             ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:latest
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
+          provenance: mode=max
+          sbom: true
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          severity: CRITICAL,HIGH
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3.7.0
+      - name: Sigstore sign image
+        env:
+          COSIGN_EXPERIMENTAL: 'true'
+        run: cosign sign --yes ${{ needs.provision.outputs.acrLoginServer }}/${{ matrix.service }}:${{ github.sha }}
 
   blue-green-canary:
     name: Blue-green canary ${{ matrix.service }}
@@ -261,3 +291,22 @@ jobs:
             az containerapp revision deactivate --name "$APP" --resource-group "$RG" --revision "$NEW" || true
           fi
           exit 1
+
+  deployment-annotation:
+    name: Annotate deployment completion
+    runs-on: ubuntu-latest
+    needs: [provision, blue-green-canary]
+    if: always()
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Annotate completion in Application Insights
+        run: |
+          set -euo pipefail
+          STATUS="${{ needs.blue-green-canary.result }}"
+          APP="${{ needs.provision.outputs.appInsightsName || 'fsi-prod-appi' }}"
+          az rest --method put --url "https://management.azure.com/subscriptions/${{ secrets.AZURE_SUBSCRIPTION_ID }}/resourceGroups/fsi-prod-rg/providers/microsoft.insights/components/${APP}/Annotations?api-version=2015-05-01" --body "{\"AnnotationName\":\"deploy-prod complete ${STATUS} ${{ github.sha }}\",\"EventTime\":\"$(date -u +%FT%TZ)\",\"Category\":\"Deployment\",\"Properties\":\"workflow=${{ github.run_id }};actor=${{ github.actor }};status=${STATUS}\"}" || true

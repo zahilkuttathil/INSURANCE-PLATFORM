@@ -21,16 +21,25 @@ _transcription = _load("transcription")
 _tts_mod = _load("tts")
 _intents = _load("intent_classifier")
 _streaming = _load("streaming")
+_wake_word = _load("wake_word")
+_conversation = _load("conversation_manager")
+_barge_in = _load("barge_in")
 
 AzureSpeechAdapter = _transcription.AzureSpeechAdapter
 AzureTTSAdapter = _tts_mod.AzureTTSAdapter
 classify_intent = _intents.classify_intent
 VoiceStreamingProtocol = _streaming.VoiceStreamingProtocol
+WakeWordDetector = _wake_word.WakeWordDetector
+ConversationManager = _conversation.ConversationManager
+BargeInController = _barge_in.BargeInController
 
 logger = logging.getLogger(__name__)
 app = FastAPI(title="Insurance FSI - Voice Agent", version="0.3.0")
 _speech = AzureSpeechAdapter()
 _tts = AzureTTSAdapter()
+_wake = WakeWordDetector()
+_barge = BargeInController()
+_conversations: Dict[str, Any] = {}
 
 async def _call_mcp(resource: str, tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     import mcp.resources  # noqa: F401
@@ -64,20 +73,26 @@ def _spoken(tool_name: str, result: Dict[str, Any]) -> str:
         return payload.get("explanation", "I generated an explanation.")[:240]
     return f"The {tool_name} request completed."
 
-async def _handle_transcript(text: str, confidence: float = 1.0, language: str = "en-US") -> Dict[str, Any]:
+async def _handle_transcript(text: str, confidence: float = 1.0, language: str = "en-US", session_id: str = "default") -> Dict[str, Any]:
+    wake = _wake.process_text(text)
     intent = classify_intent(text)
+    manager = _conversations.setdefault(session_id, ConversationManager())
+    convo = manager.handle(text, intent)
     tool_result = await _call_mcp(intent.resource, intent.tool, intent.arguments)
     spoken = _spoken(intent.tool, tool_result)
-    return {"type": "transcription", "text": text, "confidence": confidence, "language": language, "intent": intent.__dict__, "tool_result": tool_result, "spoken_response": spoken}
+    _barge.start_tts()
+    _barge.finish_tts()
+    conversation = {"state": getattr(convo.state, "value", str(convo.state)), "prompt": convo.prompt, "slots": convo.slots, "ready_to_execute": convo.ready_to_execute}
+    return {"type": "transcription", "text": text, "confidence": confidence, "language": language, "wake_word": wake.__dict__, "conversation": conversation, "intent": intent.__dict__, "tool_result": tool_result, "spoken_response": spoken}
 
 @app.get("/health")
 async def health() -> Dict[str, Any]:
-    return {"status": "ok", "speech_configured": _speech.configured, "tts_configured": _tts.configured}
+    return {"status": "ok", "speech_configured": _speech.configured, "tts_configured": _tts.configured, "wake_word_phrases": _wake.phrases, "barge_in": True}
 
 @app.websocket("/ws/voice")
 async def voice_ws(websocket: WebSocket) -> None:
     await websocket.accept()
-    await websocket.send_text(json.dumps({"type": "ready", "speech_configured": _speech.configured, "protocols": ["simple", "streaming"]}))
+    await websocket.send_text(json.dumps({"type": "ready", "speech_configured": _speech.configured, "protocols": ["simple", "streaming"], "features": ["wake_word", "barge_in", "conversation_manager"]}))
     audio_buffer = bytearray()
     mode = "simple"
     stream = VoiceStreamingProtocol(_speech)

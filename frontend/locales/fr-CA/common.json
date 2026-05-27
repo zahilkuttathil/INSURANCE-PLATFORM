@@ -1,0 +1,16 @@
+{
+  "appTitle": "Assurance FSI",
+  "dashboard": "Tableau de bord",
+  "lobs": "Secteurs d'activité",
+  "demo": "Théâtre démo",
+  "search": "Recherche",
+  "shortcuts": "Raccourcis clavier",
+  "cookieTitle": "Contrôles de confidentialité",
+  "cookieBody": "Aidez-nous à améliorer la démo avec des analyses respectueuses de la vie privée. Aucune donnée personnelle n'est collectée.",
+  "accept": "Accepter",
+  "decline": "Refuser",
+  "emptyClaims": "Aucune réclamation ne correspond à cette vue",
+  "emptyPolicies": "Aucune police pour le moment",
+  "createClaim": "Créer une réclamation",
+  "refreshing": "Actualisation"
+}

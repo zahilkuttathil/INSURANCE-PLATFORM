@@ -5,8 +5,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
+from api.security.input_validation import SanitizedModel
 
-class ClaimBase(BaseModel):
+class ClaimBase(SanitizedModel):
     model_config = ConfigDict(from_attributes=True, extra="forbid")
     claim_number: str = Field(..., min_length=1, max_length=64)
     domain: str = Field(default="medical_professional", max_length=64)
@@ -25,7 +26,7 @@ class ClaimCreateRequest(ClaimBase):
     description: Optional[str] = None
     external_ref: Optional[str] = None
 
-class ClaimUpdateRequest(BaseModel):
+class ClaimUpdateRequest(SanitizedModel):
     model_config = ConfigDict(extra="forbid")
     status: Optional[str] = None
     decision: Optional[str] = None
@@ -35,7 +36,7 @@ class ClaimUpdateRequest(BaseModel):
     notes: Optional[str] = None
     assignee: Optional[str] = None
 
-class ClaimDecisionRequest(BaseModel):
+class ClaimDecisionRequest(SanitizedModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(..., min_length=1, max_length=512)
     approved_amount: Optional[Decimal] = None

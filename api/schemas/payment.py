@@ -8,9 +8,10 @@ from decimal import Decimal
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+from api.security.input_validation import SanitizedModel
 
 
-class PaymentCreateRequest(BaseModel):
+class PaymentCreateRequest(SanitizedModel):
     model_config = ConfigDict(extra="forbid")
 
     claim_id: uuid.UUID

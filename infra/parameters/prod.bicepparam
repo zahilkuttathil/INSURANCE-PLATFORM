@@ -17,6 +17,7 @@ param enableFrontDoor = true
 param postgresBackupRetentionDays = 35
 param enableCosmosContinuousBackup = true
 param enableGeoReplication = true
+param enableLoadTesting = true
 param pairedRegion = 'westus'
 param budgetContactEmails = [
   'ops-team@example.com'

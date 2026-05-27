@@ -1,5 +1,6 @@
 """Automotive claim rules."""
-from .total_loss import TotalLossThresholdRule
 from .liability_allocation import LiabilityAllocationRule
+from .total_loss import TotalLossThresholdRule
+from .multi_vehicle_incident import MultiVehicleAllocationRule
 
-__all__ = ["TotalLossThresholdRule", "LiabilityAllocationRule"]
+__all__ = ['LiabilityAllocationRule', 'TotalLossThresholdRule', 'MultiVehicleAllocationRule']

@@ -14,12 +14,14 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from jsonschema import ValidationError
 
 # Side-effect: register all resources/tools at import time.
 import mcp.resources  # noqa: F401
+from mcp.cost.tracker import CostTracker
+from mcp.evals.runner import EvalRunner
 from mcp.registry import all_resources, discover, get_resource, get_tool
 from mcp.security import agent_only
 from mcp.types import (
@@ -120,6 +122,31 @@ async def mcp_list_tools(resource: str, request: Request) -> Any:
     if r is None:
         raise HTTPException(status_code=404, detail=f"Resource '{resource}' not found.")
     return [t.descriptor() for t in r.tools.values()]
+
+
+def _require_admin(request: Request) -> None:
+    agent = getattr(request.state, "agent_identity", None)
+    role = request.headers.get("X-Agent-Role", "")
+    if role.lower() == "admin" or (agent and "admin" in getattr(agent, "scopes", [])):
+        return
+    raise HTTPException(status_code=403, detail="Admin agent role required.")
+
+
+@router.post("/evals/run")
+@agent_only()
+async def mcp_run_eval(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
+    _require_admin(request)
+    suite = payload.get("suite_name") or payload.get("suite")
+    if not suite:
+        raise HTTPException(status_code=422, detail="suite_name is required")
+    return (await EvalRunner().arun(str(suite))).model_dump()
+
+
+@router.get("/cost/summary")
+@agent_only()
+async def mcp_cost_summary(request: Request, from_: str | None = Query(default=None, alias="from"), to: str | None = None, agent_id: str | None = None) -> Dict[str, Any]:
+    _require_admin(request)
+    return CostTracker().summary(from_ts=from_, to_ts=to, agent_id=agent_id)
 
 
 @router.get("/health")

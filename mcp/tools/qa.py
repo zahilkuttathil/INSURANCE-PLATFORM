@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from mcp.llm.factory import get_llm_provider
+from mcp.guardrails import guarded_chat_completion
 from mcp.rag.retriever import RAGRetriever
 from mcp.registry import Tool
 
@@ -15,12 +15,11 @@ async def _invoke(args: Dict[str, Any]) -> Dict[str, Any]:
     question = args["question"]
     results = await RAGRetriever().search(question, k=args.get("top_k", 3))
     context = "\n".join(f"[{r.id}] {r.snippet}" for r in results)
-    provider = get_llm_provider()
-    completion = await provider.chat_completion([
+    citations = list(dict.fromkeys(r.id for r in results))
+    completion = await guarded_chat_completion([
         {"role": "system", "content": "Answer insurance policy and glossary questions using only cited context."},
         {"role": "user", "content": f"Question: {question}\nContext:\n{context}"},
-    ])
-    citations = list(dict.fromkeys(r.id for r in results))
+    ], tool_name="qa", agent_id=args.get("agent_id", "unknown"), allowed_citations=citations)
     answer = completion.get("content", "") or (results[0].snippet if results else "No indexed policy context was found.")
     return {"answer": answer, "citations": citations, "results": [r.__dict__ for r in results]}
 

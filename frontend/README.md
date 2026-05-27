@@ -55,12 +55,14 @@ All interactive elements use `min-h-tap` / `min-w-tap` (48×48px) to satisfy the
 mobile-first tap-target requirement. Tailwind breakpoints follow the spec:
 `sm:640, md:768, lg:1024, xl:1280, 2xl:1536`.
 
-## Phase 3 advanced UX
+## Phase 4 quality & demo
 
-- Voice/chat: `components/voice/*` records webm/opus audio for `/ws/voice`; `components/chat/ChatStream.tsx` calls MCP `claims.chat` through `/mcp/call` with SSE streaming and JSON fallback.
-- Document upload: claim detail Documents tab uses `UploadZone` to presign via `/api/claims/{id}/documents/presign`, PUT directly to the signed URL, and list/download documents with `DocumentList`.
-- Actuarial sandbox: `/sandbox` provides severity projection, IBNR, and stress-testing tabs backed by `/api/actuarial/*` with responsive chart cards.
-- Live ops: dashboard includes SSE/polling activity feed, in-app notification center, push subscription graceful degradation, and web-vitals reporting.
+- Demo theater: `/demo` is a guided, pauseable executive flow with 5 scenarios, timeline controls, narration cards, TTS toggle, and spotlight highlights. See `DEMO_PLAYBOOK.md`.
+- Internationalization: locale files live under `locales/<locale>/common.json` for `en-US`, `en-CA`, `fr-CA`, and `es-US`; the Header locale switcher updates rendered labels and Intl number/date formatting.
+- Theming: `next-themes` powers light, dark, auto, and high-contrast modes. Color tokens are CSS variables in `app/globals.css`; the Header theme switcher persists the selected mode.
+- Accessibility: MainLayout includes skip-to-content, custom focus-visible rings, polite live regions, route/section error fallbacks, and keyboard shortcuts (`/`, `g d`, `g l`, `?`).
+- Mobile polish: claim lists support pull-to-refresh, key actions trigger haptics where supported, and the PWA install prompt appears on compatible browsers.
+- Analytics: `lib/analytics/client.ts` emits privacy-conscious page/action/error events only after cookie consent and respects Do Not Track.
 - E2E: run `npm run e2e` or `npx playwright test --reporter=list`; MSW is enabled for no-live-backend runs.
 
 ## API contract
