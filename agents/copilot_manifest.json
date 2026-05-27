@@ -36,7 +36,8 @@
         "list",
         "extract",
         "explain",
-        "fraud_score"
+        "fraud_score",
+        "chat"
       ]
     },
     {
@@ -49,7 +50,8 @@
     {
       "resource": "glossary",
       "tools": [
-        "search"
+        "search",
+        "qa"
       ]
     },
     {
@@ -112,6 +114,18 @@
       "name": "fraud_score",
       "resource": "claims",
       "description": "Score fraud indicators",
+      "requires_confirmation": false
+    },
+    {
+      "name": "chat",
+      "resource": "claims",
+      "description": "Multi-turn RAG claims chat",
+      "requires_confirmation": false
+    },
+    {
+      "name": "qa",
+      "resource": "glossary",
+      "description": "Q&A over indexed policy and glossary documents",
       "requires_confirmation": false
     }
   ],

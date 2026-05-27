@@ -58,21 +58,24 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
       className={cn(
         'fixed inset-0 z-50',
         'flex items-end md:items-center justify-center',
-        'bg-black/50',
       )}
-      onClick={onClose}
     >
+      <button
+        type="button"
+        aria-label="Close dialog overlay"
+        className="absolute inset-0 bg-black/50"
+        onClick={onClose}
+      />
       <div
         ref={ref}
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={cn(
-          'w-full md:max-w-2xl',
+          'relative w-full md:max-w-2xl',
           'bg-white',
           'rounded-t-2xl md:rounded-lg',
           'max-h-[90vh] md:max-h-[85vh] overflow-y-auto',

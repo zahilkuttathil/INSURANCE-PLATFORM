@@ -1,0 +1,8 @@
+configuration:
+  AZURE_BICEP_FILE_EXPANSION: true
+  AZURE_BICEP_PARAMS_FILE_EXPANSION: true
+  AZURE_PARAMETER_FILE_EXPANSION: true
+rule:
+  exclude:
+    # Parameterized names and conditional modules are validated by az bicep build.
+    - Azure.Template.Expression

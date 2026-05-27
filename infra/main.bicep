@@ -1,8 +1,8 @@
 // =============================================================================
 // main.bicep
 // Top-level subscription-scoped template for Insurance Domain FSI Platform v2.0.
-// Phase 2 adds per-service identities, private endpoints, Front Door/WAF,
-// native backups, and observability hardening.
+// Phase 3 adds KEDA scaling, Service Bus queues, disaster recovery,
+// budgets, audit policy, and blue/green-ready Container Apps.
 // =============================================================================
 
 targetScope = 'subscription'
@@ -65,6 +65,17 @@ param postgresBackupRetentionDays int = 7
 @description('Enable Cosmos DB continuous backup.')
 param enableCosmosContinuousBackup bool = false
 
+@description('Enable production disaster recovery replicas in the paired region.')
+param enableGeoReplication bool = false
+
+@description('Paired Azure region for disaster recovery replicas.')
+param pairedRegion string = 'westus'
+
+@description('Budget notification recipients. Replace placeholder in production parameterization.')
+param budgetContactEmails array = [
+  'ops-team@example.com'
+]
+
 var rgName = '${prefix}-${env}-rg'
 var appServices = [
   'api'
@@ -72,6 +83,55 @@ var appServices = [
   'claims-function'
   'voice-agent'
 ]
+var isProd = env == 'prod'
+var containerCpu = isProd ? '2.0' : '0.5'
+var containerMemory = isProd ? '4.0Gi' : '1.0Gi'
+var prodRevisionMode = isProd ? 'Multiple' : 'Single'
+var apiScaleRules = [
+  {
+    name: 'api-http-concurrency'
+    http: {
+      metadata: {
+        concurrentRequests: '50'
+      }
+    }
+  }
+]
+var frontendScaleRules = [
+  {
+    name: 'frontend-http-concurrency'
+    http: {
+      metadata: {
+        concurrentRequests: '100'
+      }
+    }
+  }
+]
+var claimsFunctionScaleRules = [
+  {
+    name: 'claim-ingest-servicebus'
+    custom: {
+      type: 'azure-servicebus'
+      identity: identity.outputs.identities['claims-function'].identityId
+      metadata: {
+        namespace: serviceBus.outputs.serviceBusNamespaceName
+        queueName: 'claim-ingest'
+        messageCount: '10'
+      }
+    }
+  }
+]
+var voiceAgentScaleRules = [
+  {
+    name: 'voice-agent-http-concurrency'
+    http: {
+      metadata: {
+        concurrentRequests: '20'
+      }
+    }
+  }
+]
+var monthlyBudgetAmount = env == 'prod' ? 5000 : env == 'staging' ? 1500 : 500
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: rgName
@@ -155,6 +215,13 @@ module cosmos 'modules/cosmos.bicep' = {
     ]
     logAnalyticsWorkspaceId: monitoring.outputs.logAnalyticsId
     enableContinuousBackup: enableCosmosContinuousBackup
+    geoReplicaLocations: enableGeoReplication ? [
+      {
+        locationName: pairedRegion
+        failoverPriority: 1
+        isZoneRedundant: true
+      }
+    ] : []
   }
 }
 
@@ -193,6 +260,24 @@ module storage 'modules/storage.bicep' = {
   }
 }
 
+module serviceBus 'modules/servicebus.bicep' = {
+  scope: rg
+  name: 'servicebus'
+  params: {
+    prefix: prefix
+    env: env
+    location: location
+    tags: tags
+    senderPrincipalIds: [
+      identity.outputs.identities.api.principalId
+      identity.outputs.identities['claims-function'].principalId
+    ]
+    receiverPrincipalIds: [
+      identity.outputs.identities['claims-function'].principalId
+    ]
+  }
+}
+
 module backups 'modules/backup.bicep' = {
   scope: rg
   name: 'backup-policy'
@@ -200,6 +285,50 @@ module backups 'modules/backup.bicep' = {
     env: env
     postgresBackupRetentionDays: postgresBackupRetentionDays
     cosmosContinuousBackup: enableCosmosContinuousBackup
+  }
+}
+
+module geoReplication 'modules/geo_replication.bicep' = if (enableGeoReplication) {
+  scope: rg
+  name: 'geo-replication'
+  params: {
+    prefix: prefix
+    env: env
+    location: location
+    pairedLocation: pairedRegion
+    tags: tags
+    sourcePostgresServerId: postgres.outputs.postgresServerId
+    skuName: postgresSku.name
+    skuTier: postgresSku.tier
+    cosmosAccountId: cosmos.outputs.cosmosAccountId
+  }
+}
+
+module monthlyBudget 'modules/budgets.bicep' = {
+  name: 'monthly-budget'
+  params: {
+    prefix: prefix
+    env: env
+    amount: monthlyBudgetAmount
+    contactEmails: budgetContactEmails
+  }
+}
+
+module auditLogs 'modules/audit_logs.bicep' = {
+  name: 'audit-logs'
+  params: {
+    prefix: prefix
+    env: env
+    logAnalyticsWorkspaceId: monitoring.outputs.logAnalyticsId
+  }
+}
+
+module azurePolicy 'modules/azure_policy.bicep' = {
+  name: 'azure-policy'
+  params: {
+    prefix: prefix
+    env: env
+    location: location
   }
 }
 
@@ -251,10 +380,12 @@ module apiApp 'modules/containerapps.bicep' = {
     acrLoginServer: acr.outputs.acrLoginServer
     targetPort: 8000
     external: true
-    minReplicas: 1
-    maxReplicas: 5
-    cpu: '0.5'
-    memory: '1.0Gi'
+    minReplicas: isProd ? 2 : 1
+    maxReplicas: isProd ? 20 : 5
+    cpu: containerCpu
+    memory: containerMemory
+    scaleRules: apiScaleRules
+    activeRevisionsMode: prodRevisionMode
     userAssignedIdentityId: identity.outputs.identities.api.identityId
     envVars: [
       { name: 'ENVIRONMENT', value: env }
@@ -264,6 +395,8 @@ module apiApp 'modules/containerapps.bicep' = {
       { name: 'COSMOS_DB', value: cosmos.outputs.cosmosDatabaseName }
       { name: 'STORAGE_BLOB_ENDPOINT', value: storage.outputs.blobEndpoint }
       { name: 'STORAGE_QUEUE_ENDPOINT', value: storage.outputs.queueEndpoint }
+      { name: 'SERVICEBUS_NAMESPACE', value: serviceBus.outputs.serviceBusNamespaceName }
+      { name: 'SERVICEBUS_ENDPOINT', value: serviceBus.outputs.serviceBusEndpoint }
       { name: 'KEYVAULT_URI', value: keyVault.outputs.keyVaultUri }
       { name: 'AZURE_CLIENT_ID', value: identity.outputs.identities.api.clientId }
       { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: monitoring.outputs.appInsightsConnectionString }
@@ -289,10 +422,12 @@ module frontendApp 'modules/containerapps.bicep' = {
     acrLoginServer: acr.outputs.acrLoginServer
     targetPort: 3000
     external: true
-    minReplicas: 1
-    maxReplicas: 5
-    cpu: '0.5'
-    memory: '1.0Gi'
+    minReplicas: isProd ? 2 : 1
+    maxReplicas: isProd ? 10 : 3
+    cpu: containerCpu
+    memory: containerMemory
+    scaleRules: frontendScaleRules
+    activeRevisionsMode: prodRevisionMode
     userAssignedIdentityId: identity.outputs.identities.frontend.identityId
     envVars: [
       { name: 'ENVIRONMENT', value: env }
@@ -317,14 +452,19 @@ module claimsFunctionApp 'modules/containerapps.bicep' = {
     acrLoginServer: acr.outputs.acrLoginServer
     targetPort: 80
     external: false
-    minReplicas: 0
-    maxReplicas: 3
-    cpu: '0.5'
-    memory: '1.0Gi'
+    minReplicas: 1
+    maxReplicas: 30
+    cpu: containerCpu
+    memory: containerMemory
+    scaleRules: claimsFunctionScaleRules
+    activeRevisionsMode: prodRevisionMode
     userAssignedIdentityId: identity.outputs.identities['claims-function'].identityId
     envVars: [
       { name: 'ENVIRONMENT', value: env }
       { name: 'STORAGE_QUEUE_ENDPOINT', value: storage.outputs.queueEndpoint }
+      { name: 'SERVICEBUS_NAMESPACE', value: serviceBus.outputs.serviceBusNamespaceName }
+      { name: 'CLAIM_INGEST_QUEUE', value: 'claim-ingest' }
+      { name: 'CLAIM_DECISIONED_QUEUE', value: 'claim-decisioned' }
       { name: 'COSMOS_ENDPOINT', value: cosmos.outputs.cosmosEndpoint }
       { name: 'AZURE_CLIENT_ID', value: identity.outputs.identities['claims-function'].clientId }
       { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: monitoring.outputs.appInsightsConnectionString }
@@ -348,9 +488,11 @@ module voiceAgentApp 'modules/containerapps.bicep' = {
     targetPort: 8001
     external: true
     minReplicas: 1
-    maxReplicas: 3
-    cpu: '0.5'
-    memory: '1.0Gi'
+    maxReplicas: 10
+    cpu: containerCpu
+    memory: containerMemory
+    scaleRules: voiceAgentScaleRules
+    activeRevisionsMode: prodRevisionMode
     userAssignedIdentityId: identity.outputs.identities['voice-agent'].identityId
     envVars: [
       { name: 'ENVIRONMENT', value: env }
@@ -383,6 +525,10 @@ output appInsightsName string = monitoring.outputs.appInsightsName
 output cosmosEndpoint string = cosmos.outputs.cosmosEndpoint
 output postgresFqdn string = postgres.outputs.postgresFqdn
 output storageAccountName string = storage.outputs.storageAccountName
+output serviceBusNamespaceName string = serviceBus.outputs.serviceBusNamespaceName
+output serviceBusSku string = serviceBus.outputs.serviceBusSku
+output budgetName string = monthlyBudget.outputs.budgetName
+output geoReplicationPairedRegion string = enableGeoReplication ? geoReplication!.outputs.pairedRegion : ''
 output apiFqdn string = apiApp.outputs.appFqdn
 output frontendFqdn string = frontendApp.outputs.appFqdn
 output voiceAgentFqdn string = voiceAgentApp.outputs.appFqdn

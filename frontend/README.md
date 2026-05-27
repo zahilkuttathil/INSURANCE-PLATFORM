@@ -12,7 +12,8 @@ cp .env.example .env.local
 npm run dev          # http://localhost:3000
 npm run build        # production build (Next standalone output)
 npm test             # Jest + React Testing Library
-npm run lint         # ESLint (next/core-web-vitals)
+npm run e2e          # Playwright chromium/webkit matrix
+npm run lint         # ESLint (next/core-web-vitals + jsx-a11y)
 ```
 
 ## Project layout
@@ -53,6 +54,14 @@ frontend/
 All interactive elements use `min-h-tap` / `min-w-tap` (48×48px) to satisfy the
 mobile-first tap-target requirement. Tailwind breakpoints follow the spec:
 `sm:640, md:768, lg:1024, xl:1280, 2xl:1536`.
+
+## Phase 3 advanced UX
+
+- Voice/chat: `components/voice/*` records webm/opus audio for `/ws/voice`; `components/chat/ChatStream.tsx` calls MCP `claims.chat` through `/mcp/call` with SSE streaming and JSON fallback.
+- Document upload: claim detail Documents tab uses `UploadZone` to presign via `/api/claims/{id}/documents/presign`, PUT directly to the signed URL, and list/download documents with `DocumentList`.
+- Actuarial sandbox: `/sandbox` provides severity projection, IBNR, and stress-testing tabs backed by `/api/actuarial/*` with responsive chart cards.
+- Live ops: dashboard includes SSE/polling activity feed, in-app notification center, push subscription graceful degradation, and web-vitals reporting.
+- E2E: run `npm run e2e` or `npx playwright test --reporter=list`; MSW is enabled for no-live-backend runs.
 
 ## API contract
 

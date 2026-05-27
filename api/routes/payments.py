@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from api.events.publisher import publish_event
 from api.models.claim import Claim
 from api.models.payment import Payment
 from api.routes.deps import get_db
@@ -32,7 +33,7 @@ async def create_payment(request: Request, payload: PaymentCreateRequest, sessio
     if claim is None: raise HTTPException(status_code=404, detail="Claim not found")
     if claim.decision != "approved" and claim.status != "approved": raise HTTPException(status_code=409, detail="Claim must be approved before payment")
     payment = Payment(claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=payload.amount, currency=payload.currency, method=payload.method, status="pending", initiated_at=datetime.now(timezone.utc), payload=payload.payload)
-    session.add(payment); await session.commit(); await session.refresh(payment); return payment
+    session.add(payment); await session.commit(); await session.refresh(payment); await publish_event("PaymentInitiated", {"payment_id": str(payment.id), "claim_id": str(claim.id), "amount": str(payment.amount)}); return payment
 
 @router.get("/{payment_id}", response_model=PaymentResponse, summary="Get payment")
 async def get_payment(payment_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> Payment:
@@ -41,7 +42,7 @@ async def get_payment(payment_id: uuid.UUID, session: AsyncSession = Depends(get
 @router.post("/{payment_id}/confirm", response_model=PaymentResponse, summary="Confirm a payment")
 @agent_only(agent_types=[AgentType.COPILOT, AgentType.FOUNDRY], require_scopes=["payment:initiate"])
 async def confirm_payment(request: Request, payment_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> Payment:
-    p = await _get_payment(session, payment_id); p.status = "settled"; p.confirmed_at = datetime.now(timezone.utc); await session.commit(); await session.refresh(p); return p
+    p = await _get_payment(session, payment_id); p.status = "settled"; p.confirmed_at = datetime.now(timezone.utc); await session.commit(); await session.refresh(p); await publish_event("PaymentSettled", {"payment_id": str(p.id), "claim_id": str(p.claim_id), "amount": str(p.amount)}); return p
 
 @router.post("/{payment_id}/reverse", response_model=PaymentResponse, summary="Reverse a payment")
 @agent_only(agent_types=[AgentType.COPILOT, AgentType.FOUNDRY], require_scopes=["payment:initiate"])

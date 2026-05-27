@@ -1,10 +1,11 @@
 """Claims endpoints."""
 from __future__ import annotations
+import hashlib
 import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,8 +15,11 @@ from api.models.claim_line_item import ClaimLineItem
 from api.models.document_needs_attention import DocumentNeedsAttention
 from api.models.payment import Payment
 from api.models.rule_execution import RuleExecution
+from api.events.publisher import publish_event
 from api.orchestrator import ClaimOrchestrator
 from api.routes.deps import get_db
+from api.security.agent_only import verify_agent_identity
+from api.storage import BlobClientProtocol, get_blob_client
 from api.schemas.claim import ClaimCreateRequest, ClaimDecisionRequest, ClaimListResponse, ClaimResponse, ClaimUpdateRequest
 from api.schemas.payment import PaymentCreateRequest, PaymentResponse
 from api.security.agent_only import agent_only
@@ -36,7 +40,7 @@ async def _get_claim(session: AsyncSession, claim_id: uuid.UUID) -> Claim:
 def _claim_payload(claim: Claim, line_items: list[ClaimLineItem] | None = None, docs: list[ClaimDocument] | None = None, history: list[RuleExecution] | None = None) -> dict[str, Any]:
     data = {k: getattr(claim, k) for k in ("id","claim_number","domain","transaction_id","policy_id","customer_id","claimed_amount","service_date","received_date","provider_name","provider_npi","status","decision","decision_reason","confidence_score","approved_amount","paid_amount","created_at","updated_at")}
     data["line_items"] = [{"id": str(x.id), "line_number": x.line_number, "code_system": x.code_system, "code": x.code, "description": x.description, "billed_amount": str(x.billed_amount) if x.billed_amount is not None else None} for x in (line_items or [])]
-    data["documents"] = [{"id": str(x.id), "document_type": x.document_type, "file_name": x.file_name, "blob_url": x.blob_url, "signed_url": (x.blob_url or f"https://blob.local/{x.id}?sig=dev")} for x in (docs or [])]
+    data["documents"] = [{"id": str(x.id), "document_type": x.document_type, "file_name": x.file_name, "blob_url": x.blob_url, "blob_path": x.blob_path, "content_type": x.content_type or x.mime_type, "sha256": x.sha256, "size_bytes": x.size_bytes, "signed_url": (x.blob_url or f"https://blob.local/{x.id}?sig=dev")} for x in (docs or [])]
     data["decision_history"] = [{"id": str(x.id), "outcome": x.outcome, "message": x.message, "created_at": x.created_at.isoformat()} for x in (history or [])]
     return data
 
@@ -68,8 +72,9 @@ async def create_claim(payload: ClaimCreateRequest, session: AsyncSession = Depe
     for idx, item in enumerate(payload.line_items, start=1):
         session.add(ClaimLineItem(claim_id=claim.id, line_number=int(item.get("line_number", idx)), code_system=item.get("code_system", "cpt"), code=item.get("code", item.get("cpt_code", "99213")), description=item.get("description"), billed_amount=Decimal(str(item.get("billed_amount", payload.claimed_amount or 0))), service_date=payload.service_date))
     for item in payload.documents:
-        session.add(ClaimDocument(claim_id=claim.id, document_type=item.get("document_type", "supporting"), file_name=item.get("file_name", "document.txt"), mime_type=item.get("mime_type"), blob_url=item.get("blob_url"), extraction_status="registered", extracted_content=item.get("extracted_content")))
+        session.add(ClaimDocument(claim_id=claim.id, document_type=item.get("document_type", "supporting"), file_name=item.get("file_name", "document.txt"), mime_type=item.get("mime_type"), content_type=item.get("mime_type"), blob_url=item.get("blob_url"), blob_path=item.get("blob_path"), extraction_status="registered", extracted_content=item.get("extracted_content")))
     await session.commit(); await session.refresh(claim)
+    await publish_event("ClaimCreated", {"claim_id": str(claim.id), "claim_number": claim.claim_number, "status": claim.status})
     return _claim_payload(claim)
 
 @router.get("/search", response_model=ClaimListResponse, summary="Search claims")
@@ -123,7 +128,7 @@ async def delete_claim(claim_id: uuid.UUID, session: AsyncSession = Depends(get_
 
 @router.post("/{claim_id}/adjudicate", response_model=ClaimResponse, summary="Adjudicate claim")
 async def adjudicate_claim(claim_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    claim = await _get_claim(session, claim_id); await run_rules_for_claim(session, claim); return await get_claim(claim.id, session)
+    claim = await _get_claim(session, claim_id); await run_rules_for_claim(session, claim); await publish_event("ClaimAdjudicated", {"claim_id": str(claim.id), "decision": claim.decision, "status": claim.status}); return await get_claim(claim.id, session)
 
 @router.post("/{claim_id}/approve", response_model=ClaimResponse, summary="Approve claim")
 @agent_only(agent_types=[AgentType.COPILOT, AgentType.FOUNDRY], require_scopes=["claims:write"])
@@ -131,7 +136,7 @@ async def approve_claim(request: Request, claim_id: uuid.UUID, payload: ClaimDec
     claim = await _get_claim(session, claim_id); amount = payload.approved_amount or claim.claimed_amount or Decimal("0")
     claim.status = "approved"; claim.decision = "approved"; claim.decision_reason = payload.reason; claim.approved_amount = amount
     payment = Payment(claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=amount, currency="USD", method="ach", status="pending", initiated_at=datetime.now(timezone.utc), payload={"source":"approve"})
-    session.add(payment); await session.commit(); await session.refresh(claim); return _claim_payload(claim)
+    session.add(payment); await session.commit(); await session.refresh(claim); await publish_event("ClaimApproved", {"claim_id": str(claim.id), "approved_amount": str(amount)}); return _claim_payload(claim)
 
 @router.post("/{claim_id}/deny", response_model=ClaimResponse, summary="Deny claim")
 @agent_only(agent_types=[AgentType.COPILOT, AgentType.FOUNDRY], require_scopes=["claims:write"])
@@ -169,12 +174,62 @@ async def claim_history(claim_id: uuid.UUID, session: AsyncSession = Depends(get
 async def list_documents(claim_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     await _get_claim(session, claim_id)
     docs = (await session.scalars(select(ClaimDocument).where(ClaimDocument.claim_id == claim_id))).all()
-    items = [{"id": str(x.id), "document_type": x.document_type, "file_name": x.file_name, "blob_url": x.blob_url, "signed_url": (x.blob_url or f"https://blob.local/{x.id}?sig=dev")} for x in docs]
+    items = [{"id": str(x.id), "document_type": x.document_type, "file_name": x.file_name, "blob_url": x.blob_url, "blob_path": x.blob_path, "content_type": x.content_type or x.mime_type, "sha256": x.sha256, "size_bytes": x.size_bytes, "signed_url": (x.blob_url or f"https://blob.local/{x.id}?sig=dev")} for x in docs]
     return {"items": items, "total": len(items)}
 
-@router.post("/{claim_id}/documents", status_code=201, summary="Register claim document")
-async def upload_document(claim_id: uuid.UUID, payload: dict, session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    await _get_claim(session, claim_id); doc = ClaimDocument(claim_id=claim_id, document_type=payload.get("document_type", "supporting"), file_name=payload.get("file_name", "document.txt"), mime_type=payload.get("mime_type"), size_bytes=payload.get("size_bytes"), blob_url=payload.get("blob_url"), extraction_status="registered", extracted_content=payload.get("extracted_content")); session.add(doc); await session.commit(); await session.refresh(doc); return {"id": str(doc.id), "claim_id": str(doc.claim_id), "file_name": doc.file_name, "signed_url": doc.blob_url or f"https://blob.local/{doc.id}?sig=dev"}
+@router.post("/{claim_id}/documents", status_code=201, summary="Upload or register claim document")
+async def upload_document(
+    request: Request,
+    claim_id: uuid.UUID,
+    file: UploadFile | None = File(default=None),
+    document_type: str = Form(default="supporting"),
+    session: AsyncSession = Depends(get_db),
+    blob_client: BlobClientProtocol = Depends(get_blob_client),
+) -> dict[str, Any]:
+    await _get_claim(session, claim_id)
+    content_type = request.headers.get("content-type", "")
+    payload: dict[str, Any] = {}
+    data: bytes | None = None
+    file_name = "document.txt"
+    if file is not None:
+        data = await file.read()
+        file_name = file.filename or file_name
+        payload = {"document_type": document_type, "file_name": file_name, "mime_type": file.content_type}
+    elif "application/json" in content_type:
+        payload = await request.json()
+        file_name = payload.get("file_name", file_name)
+    if data is not None:
+        blob_name = f"claims/{claim_id}/documents/{uuid.uuid4().hex}-{file_name}"
+        meta = await blob_client.upload("claims", blob_name, data, payload.get("mime_type") or "application/octet-stream")
+        sha = hashlib.sha256(data).hexdigest()
+        doc = ClaimDocument(claim_id=claim_id, document_type=payload.get("document_type", "supporting"), file_name=file_name, mime_type=meta.content_type, content_type=meta.content_type, size_bytes=meta.size, sha256=sha, blob_url=meta.url, blob_path=blob_name, blob_container="claims", extraction_status="registered", extracted_content=payload.get("extracted_content"))
+    else:
+        doc = ClaimDocument(claim_id=claim_id, document_type=payload.get("document_type", "supporting"), file_name=file_name, mime_type=payload.get("mime_type"), content_type=payload.get("content_type") or payload.get("mime_type"), size_bytes=payload.get("size_bytes"), sha256=payload.get("sha256"), blob_url=payload.get("blob_url"), blob_path=payload.get("blob_path"), blob_container=payload.get("blob_container"), extraction_status="registered", extracted_content=payload.get("extracted_content"))
+    session.add(doc); await session.commit(); await session.refresh(doc)
+    signed = await blob_client.generate_sas(doc.blob_container or "claims", doc.blob_path, permissions="r") if doc.blob_path else (doc.blob_url or f"https://blob.local/{doc.id}?sig=dev")
+    return {"id": str(doc.id), "claim_id": str(doc.claim_id), "file_name": doc.file_name, "blob_path": doc.blob_path, "content_type": doc.content_type or doc.mime_type, "sha256": doc.sha256, "size_bytes": doc.size_bytes, "signed_url": signed}
+
+
+@router.post("/{claim_id}/documents/presign", summary="Create write SAS for direct document upload")
+async def presign_document_upload(request: Request, claim_id: uuid.UUID, payload: dict, session: AsyncSession = Depends(get_db), blob_client: BlobClientProtocol = Depends(get_blob_client), _identity: object = Depends(verify_agent_identity)) -> dict[str, Any]:
+    await _get_claim(session, claim_id)
+    file_name = payload.get("file_name", "document.bin")
+    blob_name = payload.get("blob_name") or f"claims/{claim_id}/documents/{uuid.uuid4().hex}-{file_name}"
+    url = await blob_client.generate_sas("claims", blob_name, ttl_minutes=int(payload.get("ttl_minutes", 15)), permissions="cw")
+    return {"container": "claims", "blob_name": blob_name, "upload_url": url, "permissions": "cw", "expires_in_minutes": int(payload.get("ttl_minutes", 15))}
+
+
+@router.get("/{claim_id}/documents/{document_id}/download", summary="Create read SAS for document download")
+async def download_document(claim_id: uuid.UUID, document_id: uuid.UUID, redirect: bool = Query(False), session: AsyncSession = Depends(get_db), blob_client: BlobClientProtocol = Depends(get_blob_client)):
+    await _get_claim(session, claim_id)
+    doc = await session.get(ClaimDocument, document_id)
+    if doc is None or doc.claim_id != claim_id:
+        raise HTTPException(status_code=404, detail="Document not found")
+    url = await blob_client.generate_sas(doc.blob_container or "claims", doc.blob_path or str(doc.id), permissions="r") if doc.blob_path else (doc.blob_url or f"https://blob.local/{doc.id}?sig=dev")
+    if redirect:
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(url)
+    return {"download_url": url, "permissions": "r", "document_id": str(doc.id)}
 
 @router.get("/{claim_id}/rule-executions", summary="Get rule execution log")
 async def get_rule_executions(claim_id: uuid.UUID, session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
@@ -186,4 +241,4 @@ async def initiate_payment(request: Request, claim_id: uuid.UUID, payload: Payme
     claim = await _get_claim(session, claim_id)
     if payload.claim_id != claim_id: raise HTTPException(status_code=422, detail="Payload claim_id must match path")
     payment = Payment(claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=payload.amount, currency=payload.currency, method=payload.method, status="pending", initiated_at=datetime.now(timezone.utc), payload=payload.payload)
-    session.add(payment); await session.commit(); await session.refresh(payment); return payment
+    session.add(payment); await session.commit(); await session.refresh(payment); await publish_event("PaymentInitiated", {"payment_id": str(payment.id), "claim_id": str(claim.id), "amount": str(payment.amount)}); return payment

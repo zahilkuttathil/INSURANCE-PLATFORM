@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from mcp.llm.factory import get_llm_provider
 from mcp.registry import Tool
 from mcp.tools import analyze
 
@@ -20,7 +21,14 @@ async def _invoke(args: Dict[str, Any]) -> Dict[str, Any]:
         explanation = f"Claim {args['claim_id']} is {decision}. No automated rule citations were available, so a human reviewer should verify the outcome."
     else:
         reasons = "; ".join(f"{c.get('rule_id')}: {c.get('reason')}" for c in citations)
-        explanation = f"Claim {args['claim_id']} is {decision} based on the configured rules. The key findings were: {reasons}. This is generated prose; the cited rule outcomes remain the source of truth."
+        prompt = f"Explain claim {args['claim_id']} decision {decision} using these rule citations: {reasons}"
+        completion = await get_llm_provider().chat_completion([
+            {"role": "system", "content": "Write concise insurance claim decision explanations. Do not invent citations."},
+            {"role": "user", "content": prompt},
+        ])
+        explanation = completion.get("content") or f"Claim {args['claim_id']} is {decision} based on the configured rules. The key findings were: {reasons}. This is generated prose; the cited rule outcomes remain the source of truth."
+        if args['claim_id'] not in explanation:
+            explanation = f"Claim {args['claim_id']}: {explanation}"
     return {"claim_id": args["claim_id"], "explanation": explanation, "citations": citations}
 
 tool = Tool("explain", "[AGENT-ONLY] Generate a plain-language explanation for a claim decision with rule citations.", INPUT_SCHEMA, OUTPUT_SCHEMA, _invoke, agent_only=True)

@@ -19,3 +19,14 @@ npx wscat -c ws://localhost:8080/ws/voice
 ```
 
 The JSON response includes `transcript`, `intent`, `tool_result`, and `spoken_response`.
+
+## Phase 3 streaming voice protocol
+
+The `/ws/voice` endpoint supports two modes:
+
+1. **Simple compatibility mode** (default): send bytes or `{ "type": "utterance", "text": "..." }`; receive one transcription/tool result.
+2. **Streaming mode**: first send `{ "type": "start", "mode": "streaming" }`, then send audio chunks as bytes or `{ "type": "audio_chunk", "data": "...", "silence_ms": 0 }`. The server emits `partial_transcript` events and, after `{ "type": "silence" }` or `silence_ms >= 800`, emits `final_transcript` with intent and MCP result.
+
+Azure Speech and TTS are enabled by `AZURE_SPEECH_KEY` plus `AZURE_SPEECH_REGION`; otherwise deterministic mocks are used. TTS caches audio bytes by text/voice hash.
+
+Streaming chat tokens are available at `/mcp/chat/ws` with `{ "session_id": "demo", "message": "Explain claim MP-0001" }`.

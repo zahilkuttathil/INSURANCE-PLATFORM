@@ -61,6 +61,13 @@ param cpu string = '0.5'
 @description('Memory per replica.')
 param memory string = '1.0Gi'
 
+@description('Container App scale rules. Use HTTP or KEDA custom rules.')
+param scaleRules array = []
+
+@description('Revision mode. Prod uses Multiple to support blue/green and canary traffic.')
+@allowed([ 'Single', 'Multiple' ])
+param activeRevisionsMode string = 'Single'
+
 @description('Non-secret environment variables.')
 param envVars array = []
 
@@ -119,7 +126,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
   properties: {
     environmentId: environmentId
     configuration: union({
-      activeRevisionsMode: 'Single'
+      activeRevisionsMode: activeRevisionsMode
       ingress: {
         external: external
         targetPort: targetPort
@@ -154,16 +161,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
       scale: {
         minReplicas: minReplicas
         maxReplicas: maxReplicas
-        rules: [
-          {
-            name: 'http-scaler'
-            http: {
-              metadata: {
-                concurrentRequests: '50'
-              }
-            }
-          }
-        ]
+        rules: scaleRules
       }
     }
   }

@@ -1,7 +1,7 @@
 """claims resource."""
 
 from mcp.registry import Resource, register_resource, register_tool
-from mcp.tools import analyze, explain, extract, fraud_score, list as list_tool, payment
+from mcp.tools import analyze, chat, explain, extract, fraud_score, list as list_tool, payment
 
 resource = register_resource(
     Resource(
@@ -18,3 +18,4 @@ register_tool("claims", list_tool.tool)
 register_tool("claims", extract.tool)
 register_tool("claims", explain.tool)
 register_tool("claims", fraud_score.tool)
+register_tool("claims", chat.tool)

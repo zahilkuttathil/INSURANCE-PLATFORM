@@ -1,0 +1,58 @@
+name: dependency-update
+
+on:
+  schedule:
+    - cron: '0 11 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+env:
+  FIRST_PARTY_DEPENDENCIES: |
+    @insurance-fsi/
+    fsi-
+    underwriting-assistant
+
+jobs:
+  automerge-first-party-minors:
+    name: Auto-merge first-party minor and patch dependency PRs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge eligible Dependabot PRs after CI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          prs=$(gh pr list --author 'app/dependabot' --state open --json number,title,labels --jq '.[] | @base64')
+          for encoded in $prs; do
+            pr=$(printf '%s' "$encoded" | base64 -d)
+            number=$(printf '%s' "$pr" | jq -r '.number')
+            title=$(printf '%s' "$pr" | jq -r '.title')
+            labels=$(printf '%s' "$pr" | jq -r '[.labels[].name] | join(",")')
+            if [[ "$labels" != *"semver-minor"* && "$labels" != *"semver-patch"* ]]; then
+              echo "Skipping PR #$number: not a semver minor/patch update"
+              continue
+            fi
+            if [[ "$labels" == *"semver-major"* ]]; then
+              echo "Skipping PR #$number: major update"
+              continue
+            fi
+            eligible=false
+            while IFS= read -r dep; do
+              [ -z "$dep" ] && continue
+              if [[ "$title" == *"$dep"* ]]; then
+                eligible=true
+                break
+              fi
+            done <<< "$FIRST_PARTY_DEPENDENCIES"
+            if [ "$eligible" != true ]; then
+              echo "Skipping PR #$number: not in first-party dependency allow-list"
+              continue
+            fi
+            gh pr checks "$number" --required --watch
+            gh pr merge "$number" --auto --squash --delete-branch
+          done

@@ -1,4 +1,4 @@
-# API Architecture — Phase 2
+# API Architecture — Phase 3
 
 ## 8-step claims pipeline
 
@@ -47,4 +47,47 @@ sequenceDiagram
     Runner->>DB: insert RuleExecution audit rows
     Runner->>DB: update claim decision/status/approved_amount
     Runner-->>Route: RulesRunnerResult
+```
+
+## Blob upload and presign flows
+
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant API
+    participant Storage as BlobClient
+    participant DB
+
+    Browser->>API: POST /api/claims/{id}/documents (multipart file)
+    API->>Storage: upload(claims, claims/{id}/documents/{uuid}-file)
+    Storage-->>API: BlobMetadata(url, size, content_type)
+    API->>API: sha256(file bytes)
+    API->>DB: INSERT claim_documents(blob_path, content_type, sha256, size_bytes)
+    API-->>Browser: document id + read SAS
+
+    Browser->>API: POST /api/claims/{id}/documents/presign (JWT)
+    API->>Storage: generate_sas(..., permissions="cw")
+    Storage-->>API: write SAS URL
+    API-->>Browser: upload_url
+    Browser->>Storage: PUT file with SAS
+
+    Browser->>API: GET /api/claims/{id}/documents/{doc}/download
+    API->>DB: load claim_document
+    API->>Storage: generate_sas(..., permissions="r")
+    API-->>Browser: download_url or 302 redirect
+```
+
+## Events and webhooks
+
+```mermaid
+sequenceDiagram
+    participant Route
+    participant Publisher
+    participant Bus as Azure Service Bus (optional)
+    participant Hook as Tenant Webhook
+    Route->>Publisher: publish_event(ClaimApproved/PaymentSettled)
+    opt Service Bus configured
+        Publisher->>Bus: send message
+    end
+    Publisher->>Hook: POST JSON + HMAC-SHA256 signature
 ```

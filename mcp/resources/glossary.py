@@ -1,7 +1,7 @@
 """glossary resource."""
 
 from mcp.registry import Resource, register_resource, register_tool
-from mcp.tools import search
+from mcp.tools import qa, search
 
 resource = register_resource(
     Resource(
@@ -21,3 +21,4 @@ resource = register_resource(
 )
 
 register_tool("glossary", search.tool)
+register_tool("glossary", qa.tool)

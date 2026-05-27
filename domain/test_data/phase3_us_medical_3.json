@@ -1,0 +1,1 @@
+{"jurisdiction": "US-CA", "claim_type": "medical", "evaluation_date": "2025-02-15", "disclosed_fields": ["diagnosis", "ssn"], "minimum_necessary_fields": ["diagnosis"]}

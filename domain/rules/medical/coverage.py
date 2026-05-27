@@ -21,6 +21,7 @@ class InNetworkCoverageRule(Rule):
     category = RuleCategory.COVERAGE
     priority = 10
     hard_deny = False
+    explanation_template_id = "in_network"
 
     def applies_to(self, claim: Any) -> bool:
         return hasattr(claim, "billing_provider") or hasattr(claim, "billing_facility")

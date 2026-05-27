@@ -18,12 +18,14 @@ export function CardHeader({ className, ...rest }: HTMLAttributes<HTMLDivElement
   return <div className={cn('mb-2 sm:mb-3', className)} {...rest} />;
 }
 
-export function CardTitle({ className, ...rest }: HTMLAttributes<HTMLHeadingElement>) {
+export function CardTitle({ className, children, ...rest }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
       className={cn('text-base sm:text-lg font-semibold text-slate-900', className)}
       {...rest}
-    />
+    >
+      {children}
+    </h3>
   );
 }
 

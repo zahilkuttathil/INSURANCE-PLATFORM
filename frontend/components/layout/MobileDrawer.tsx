@@ -27,7 +27,9 @@ export function MobileDrawer({ open, onClose, children }: MobileDrawerProps) {
         open ? 'pointer-events-auto' : 'pointer-events-none',
       )}
     >
-      <div
+      <button
+        type="button"
+        aria-label="Close navigation drawer overlay"
         onClick={onClose}
         className={cn(
           'absolute inset-0 bg-black/40 transition-opacity',
