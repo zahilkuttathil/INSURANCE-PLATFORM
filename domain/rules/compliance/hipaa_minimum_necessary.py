@@ -17,6 +17,8 @@ class HIPAAMinimumNecessaryRule(Rule):
     rule_id = "COMP-HIPAA-001"
     category = RuleCategory.COMPLIANCE
     priority = 80
+    jurisdictions = {"US"}
+    explanation_template_id = "hipaa_minimum"
 
     def evaluate(self, claim: Any) -> RuleResult:
         disclosed = set(get_value(claim, "disclosed_fields", []) or [])

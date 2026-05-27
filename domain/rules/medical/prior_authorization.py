@@ -18,6 +18,7 @@ class PriorAuthRequiredRule(Rule):
     category = RuleCategory.MEDICAL_NECESSITY
     priority = 18
     hard_deny = True
+    explanation_template_id = "prior_auth"
 
     def __init__(self, required_codes: set[str] | None = None) -> None:
         self.required_codes = required_codes or {"70553", "27447", "J3490"}

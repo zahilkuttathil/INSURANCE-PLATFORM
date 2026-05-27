@@ -18,6 +18,7 @@ class ExperimentalProcedureRule(Rule):
     category = RuleCategory.COVERAGE
     priority = 16
     hard_deny = True
+    explanation_template_id = "experimental"
 
     def __init__(self, experimental_codes: set[str] | None = None) -> None:
         self.experimental_codes = experimental_codes or {"0019T", "0054T", "C9760"}

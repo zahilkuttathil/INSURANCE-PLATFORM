@@ -28,6 +28,8 @@ class NCCIBundlingRule(Rule):
     rule_id = "MED-NCCI-001"
     category = RuleCategory.BUNDLING
     priority = 25
+    jurisdictions = {"US"}
+    explanation_template_id = "ncci"
 
     def applies_to(self, claim: Any) -> bool:
         return hasattr(claim, "service_lines")

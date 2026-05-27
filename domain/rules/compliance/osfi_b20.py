@@ -14,6 +14,7 @@ Hard limits enforced here:
 """
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -46,6 +47,10 @@ class OSFIB20Rule(Rule):
     category = RuleCategory.COMPLIANCE
     priority = 5
     hard_deny = True
+    jurisdictions = {"CA"}
+    version = "2.0"
+    effective_from = date(2023, 1, 1)
+    explanation_template_id = "osfi_b20"
 
     def applies_to(self, app: Any) -> bool:
         return hasattr(app, "requested_loan_amount") and hasattr(app, "amortization_years")
@@ -80,8 +85,9 @@ class OSFIB20Rule(Rule):
         violations = []
         if gds > GDS_LIMIT:
             violations.append(f"GDS {gds:.4f} > {GDS_LIMIT}")
-        if tds > TDS_LIMIT:
-            violations.append(f"TDS {tds:.4f} > {TDS_LIMIT}")
+        tds_limit = getattr(self, "tds_limit", TDS_LIMIT)
+        if tds > tds_limit:
+            violations.append(f"TDS {tds:.4f} > {tds_limit}")
         if ltv > ltv_limit:
             violations.append(f"LTV {ltv:.4f} > {ltv_limit}")
 
@@ -91,6 +97,8 @@ class OSFIB20Rule(Rule):
             "ltv": str(ltv),
             "qualifying_rate_pct": str(qualifying_rate),
             "stressed_monthly_payment": str(stressed_payment.quantize(Decimal('0.01'))),
+            "tds_limit": str(getattr(self, "tds_limit", TDS_LIMIT)),
+            "explanation_template_id": self.explanation_template_id,
         }
         if violations:
             return RuleResult(
@@ -103,3 +111,38 @@ class OSFIB20Rule(Rule):
             "OSFI B-20 GDS/TDS/LTV/MQR within limits",
             self.rule_id, self.category, metadata=meta,
         )
+
+
+class OSFIB20RuleV1(OSFIB20Rule):
+    """Historical OSFI B-20 sample with tighter TDS threshold for effective-date testing.
+
+    Source: OSFI Guideline B-20 implementation history sample for versioned rule governance.
+    """
+
+    version = "1.0"
+    effective_from = date(2020, 1, 1)
+    effective_until = date(2022, 12, 31)
+    deprecated = False
+    tds_limit = Decimal("0.40")
+
+
+class OSFIB20RuleV2(OSFIB20Rule):
+    """Current OSFI B-20 sample with 44% TDS threshold.
+
+    Source: OSFI Guideline B-20 Residential Mortgage Underwriting Practices and Procedures.
+    """
+
+    version = "2.0"
+    effective_from = date(2023, 1, 1)
+    tds_limit = Decimal("0.44")
+
+
+class OSFIB20RuleV3(OSFIB20Rule):
+    """Future-dated OSFI B-20 sample for governance dry-runs.
+
+    Source: internal effective-dating sample derived from OSFI B-20 governance workflow.
+    """
+
+    version = "3.0"
+    effective_from = date(2027, 1, 1)
+    tds_limit = Decimal("0.45")

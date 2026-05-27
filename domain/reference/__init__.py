@@ -1,4 +1,4 @@
 """Reference-code catalog."""
-from .loader import ReferenceCatalog, ReferenceEntry
+from .loader import CodeRef, ReferenceCatalog, ReferenceEntry
 
-__all__ = ["ReferenceCatalog", "ReferenceEntry"]
+__all__ = ["CodeRef", "ReferenceCatalog", "ReferenceEntry"]

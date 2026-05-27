@@ -18,6 +18,7 @@ class TotalLossThresholdRule(Rule):
     rule_id = "AUTO-TL-001"
     category = RuleCategory.COVERAGE
     priority = 30
+    explanation_template_id = "auto_total_loss"
 
     def evaluate(self, claim: Any) -> RuleResult:
         damage = amount(get_value(claim, "damage_estimate", 0))
