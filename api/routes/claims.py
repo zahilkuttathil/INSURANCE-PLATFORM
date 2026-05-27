@@ -25,6 +25,7 @@ from api.schemas.payment import PaymentCreateRequest, PaymentResponse
 from api.security.agent_only import agent_only
 from api.security.agent_types import AgentType
 from api.services.rules_runner import run_rules_for_claim
+from api.middleware.tenant import get_current_tenant_id, require_same_tenant
 
 router = APIRouter(prefix="/api/claims", tags=["claims"])
 
@@ -35,6 +36,7 @@ async def _get_claim(session: AsyncSession, claim_id: uuid.UUID) -> Claim:
     claim = await session.get(Claim, claim_id)
     if claim is None:
         raise _not_found()
+    require_same_tenant(getattr(claim, "tenant_id", None))
     return claim
 
 def _claim_payload(claim: Claim, line_items: list[ClaimLineItem] | None = None, docs: list[ClaimDocument] | None = None, history: list[RuleExecution] | None = None) -> dict[str, Any]:
@@ -50,7 +52,7 @@ async def list_claims(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1,
         limit = page_size or limit; offset = (page - 1) * limit
     stmt = select(Claim)
     count_stmt = select(func.count()).select_from(Claim)
-    filters = []
+    filters = [Claim.tenant_id == get_current_tenant_id()]
     if status_filter: filters.append(Claim.status == status_filter)
     if domain: filters.append(Claim.domain == domain)
     if customer_id: filters.append(Claim.customer_id == customer_id)
@@ -66,7 +68,7 @@ async def list_claims(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1,
 async def create_claim(payload: ClaimCreateRequest, session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     if payload.policy_id and not await session.get(__import__('api.models.policy', fromlist=['Policy']).Policy, payload.policy_id):
         raise HTTPException(status_code=422, detail="Policy not found")
-    claim = Claim(**payload.model_dump(exclude={"line_items","documents","description","external_ref"}))
+    claim = Claim(**payload.model_dump(exclude={"line_items","documents","description","external_ref"}), tenant_id=get_current_tenant_id())
     claim.status = "received"; claim.raw_extract_snapshot = {"description": payload.description}; claim.metadata_ = {"external_ref": payload.external_ref} if payload.external_ref else {}
     session.add(claim); await session.flush()
     for idx, item in enumerate(payload.line_items, start=1):
@@ -80,7 +82,7 @@ async def create_claim(payload: ClaimCreateRequest, session: AsyncSession = Depe
 @router.get("/search", response_model=ClaimListResponse, summary="Search claims")
 async def search_claims(q: str = Query(..., min_length=1), domain: str | None = None, session: AsyncSession = Depends(get_db)) -> ClaimListResponse:
     pattern = f"%{q}%"
-    stmt = select(Claim).where(or_(Claim.claim_number.ilike(pattern), Claim.provider_name.ilike(pattern), Claim.decision_reason.ilike(pattern)))
+    stmt = select(Claim).where(Claim.tenant_id == get_current_tenant_id()).where(or_(Claim.claim_number.ilike(pattern), Claim.provider_name.ilike(pattern), Claim.decision_reason.ilike(pattern)))
     if domain: stmt = stmt.where(Claim.domain == domain)
     claims = (await session.scalars(stmt.limit(50))).all()
     return ClaimListResponse(items=[_claim_payload(c) for c in claims], total=len(claims), offset=0, limit=50)
@@ -135,7 +137,7 @@ async def adjudicate_claim(claim_id: uuid.UUID, session: AsyncSession = Depends(
 async def approve_claim(request: Request, claim_id: uuid.UUID, payload: ClaimDecisionRequest, session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     claim = await _get_claim(session, claim_id); amount = payload.approved_amount or claim.claimed_amount or Decimal("0")
     claim.status = "approved"; claim.decision = "approved"; claim.decision_reason = payload.reason; claim.approved_amount = amount
-    payment = Payment(claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=amount, currency="USD", method="ach", status="pending", initiated_at=datetime.now(timezone.utc), payload={"source":"approve"})
+    payment = Payment(tenant_id=get_current_tenant_id(), claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=amount, currency="USD", method="ach", status="pending", initiated_at=datetime.now(timezone.utc), payload={"source":"approve"})
     session.add(payment); await session.commit(); await session.refresh(claim); await publish_event("ClaimApproved", {"claim_id": str(claim.id), "approved_amount": str(amount)}); return _claim_payload(claim)
 
 @router.post("/{claim_id}/deny", response_model=ClaimResponse, summary="Deny claim")
@@ -240,5 +242,5 @@ async def get_rule_executions(claim_id: uuid.UUID, session: AsyncSession = Depen
 async def initiate_payment(request: Request, claim_id: uuid.UUID, payload: PaymentCreateRequest, session: AsyncSession = Depends(get_db)) -> Payment:
     claim = await _get_claim(session, claim_id)
     if payload.claim_id != claim_id: raise HTTPException(status_code=422, detail="Payload claim_id must match path")
-    payment = Payment(claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=payload.amount, currency=payload.currency, method=payload.method, status="pending", initiated_at=datetime.now(timezone.utc), payload=payload.payload)
+    payment = Payment(tenant_id=get_current_tenant_id(), claim_id=claim.id, transaction_id=f"PAY-{uuid.uuid4().hex[:12].upper()}", claim_number=claim.claim_number, domain=claim.domain, amount=payload.amount, currency=payload.currency, method=payload.method, status="pending", initiated_at=datetime.now(timezone.utc), payload=payload.payload)
     session.add(payment); await session.commit(); await session.refresh(payment); await publish_event("PaymentInitiated", {"payment_id": str(payment.id), "claim_id": str(claim.id), "amount": str(payment.amount)}); return payment

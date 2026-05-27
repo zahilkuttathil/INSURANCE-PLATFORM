@@ -17,6 +17,7 @@ from api.models._mixins import GUID, JSONType, TimestampMixin, UUIDPrimaryKeyMix
 class Policy(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "policies"
 
+    tenant_id: Mapped[str] = mapped_column(String(64), default="default", nullable=False, index=True)
     policy_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     customer_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         GUID(), ForeignKey("customers.id", ondelete="SET NULL"), index=True
@@ -40,5 +41,6 @@ class Policy(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     exclusions: Mapped[Optional[dict]] = mapped_column(JSONType)
 
     __table_args__ = (
+        Index("ix_policies_tenant_domain_status", "tenant_id", "domain", "status"),
         Index("ix_policies_domain_status", "domain", "status"),
     )

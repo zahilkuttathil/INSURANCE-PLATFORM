@@ -7,7 +7,7 @@ from starlette.requests import Request
 from api.audit.logger import write_audit_log
 from api.database.session import get_sessionmaker
 
-RESOURCE_RE = re.compile(r"^/api/(?P<resource>claims|policies|payments|underwriting(?:_applications)?)(?:/(?P<id>[^/?]+))?")
+RESOURCE_RE = re.compile(r"^/api/(?P<resource>claims|policies|payments|tenants|bulk|underwriting(?:_applications)?)(?:/(?P<id>[^/?]+))?")
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 class AuditMiddleware(BaseHTTPMiddleware):
