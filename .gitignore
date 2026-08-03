@@ -1,7 +1,47 @@
+# ---------- Secrets / env (only *.example is committed) ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
 
-.venv-domain/
+# ---------- Python ----------
+.venv/
+.venv-*/
+venv/
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
 
-# AI squad venv
-.venv-ai/
+# ---------- Local SQLite / test databases ----------
+*.db
+*.sqlite
+*.sqlite3
+
+# ---------- Node / frontend ----------
+node_modules/
+.next/
+npm-debug.log*
+yarn-error.log*
+
+# ---------- Infra / build artifacts ----------
+infra/main.json
+infra/**/*.json.tmp
+
+# ---------- Runtime / test-generated data ----------
+data/
+mcp/cost/usage_log.jsonl
+
+# ---------- Editor / OS ----------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

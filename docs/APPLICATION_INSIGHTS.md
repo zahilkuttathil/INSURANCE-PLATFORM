@@ -1,7 +1,7 @@
 # Application Insights Integration Guide
 
 ## Overview
-Your application is now configured to send all frontend and backend logs to Azure Application Insights (`appi-ceuuysyoycvcm`).
+Your application is now configured to send all frontend and backend logs to Azure Application Insights (`<app-insights-name>`).
 
 ## What Gets Logged
 
@@ -22,10 +22,10 @@ Your application is now configured to send all frontend and backend logs to Azur
 ### 1. Access Application Insights
 ```bash
 # Open in browser
-az monitor app-insights component show --app appi-ceuuysyoycvcm --resource-group rg-dev --query "appId" -o tsv | %{ "https://portal.azure.com/#@/resource/subscriptions/823fd6bc-50c3-4ca5-882a-11d899fae468/resourceGroups/rg-dev/providers/microsoft.insights/components/appi-ceuuysyoycvcm" }
+az monitor app-insights component show --app <app-insights-name> --resource-group <resource-group> --query "appId" -o tsv | %{ "https://portal.azure.com/#@/resource/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/microsoft.insights/components/<app-insights-name>" }
 ```
 
-Or navigate to: **Azure Portal → Resource Groups → rg-dev → appi-ceuuysyoycvcm**
+Or navigate to: **Azure Portal → Resource Groups → <resource-group> → <app-insights-name>**
 
 ### 2. Query Frontend Errors
 
